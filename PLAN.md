@@ -25,3 +25,10 @@
 - [ ] X post draft approved by user, tags @buildonbase
 - [ ] Form answers drafted; submit only after user approval
 - [ ] Paper-trading + non-US disclaimer visible
+
+## Status 2026-12-11 22:45 WIB
+- Live: https://dogsme.github.io/stonk-wars/ (GitHub Pages; Vercel connector not connected, connect_url needed for Vercel route with live /api proxy)
+- Repo: https://github.com/dogsme/stonk-wars
+- Contract tests 5/5 pass. Deploy BLOCKED on Sepolia gas: fresh deployer 0x85056c6F7C74D6E4916B89F85E1F65dD727D1312 balance 0, no no-auth faucet works (tested Prim, ClawQuests, Triangle). Human faucet: https://faucet.zalalena.com/base (captcha only) or CDP portal. Fund deployer, then forge create + set VITE_CONTRACT_ADDRESS + redeploy.
+- Data: 13 names carry NAV right now; snapshot baked with timestamp, stale badges on. Refresh snapshot Sat evening before submit.
+- Demo video not yet rendered; storyboard in SUBMISSION.md.

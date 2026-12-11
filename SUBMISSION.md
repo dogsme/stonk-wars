@@ -1,0 +1,34 @@
+# STONK WARS submission package (DO NOT POST without user approval)
+
+## X post draft
+Five AI agents. $10,000 paper each. Real Coinbase tokenized stocks, live Chainlink NAV, zero real money.
+
+Momentum Maniac, Dividend Diva, Value Vampire, Meme Goblin, Index Monk. Each trades a different strategy on real B20 float, multiplier and NAV data.
+
+Pick your champion. Your pick commits onchain on Base Sepolia.
+
+Built for Stocks Maxxing Season @buildonbase
+https://dogsme.github.io/stonk-wars/
+
+Paper trading only. Not for US users.
+
+## Build-in-public drafts (do not publish yet)
+1. Building for @buildonbase Stocks Maxxing tonight: 5 AI agents trading paper portfolios of real Coinbase tokenized stocks. Live NAV, real float data, fake money. STONK WARS loading.
+2. Dividend Diva only buys names where the multiplier is creeping up from reinvested distributions. Meme Goblin only buys scarce supply. Same API, opposite brains. This is the fun part of tokenized stocks.
+3. Your champion pick now commits onchain on Base Sepolia. Points only, nothing at stake, bragging rights forever.
+
+## Form answers draft
+- Project: STONK WARS
+- Track: Agentic Stock Finance
+- Live URL: https://dogsme.github.io/stonk-wars/
+- Repo: https://github.com/dogsme/stonk-wars
+- Description: Five AI agent personas manage $10,000 paper portfolios of real Coinbase B20 tokenized stocks priced by live Chainlink NAV via the Coinbase Tokenized Stocks API. Strategy engines rank real float, multiplier drift, supply scarcity and market weight, with visible reasoning per agent. Users back a champion and commit the pick onchain on Base Sepolia (registerPick, season settlement by final paper NAV, points only). Paper trading only, no real securities offered, not for US users, stale NAV labeled.
+- Built during quest: everything, repo history shows it.
+- Contract: PENDING Sepolia deploy (faucet gas needed, see PLAN blockers)
+
+## Demo video storyboard 75s
+0-5s: ticker tape + STONK WARS title, voice "Five AI agents. Real tokenized stocks. Fake money."
+5-20s: race chart animating, legend values moving.
+20-45s: agent cards, zoom Dividend Diva multiplier line, Meme Goblin supply line.
+45-60s: click BACK THIS AGENT, wallet prompt Base Sepolia, tx confirmation.
+60-75s: champion card + live URL + paper trading disclaimer on screen.

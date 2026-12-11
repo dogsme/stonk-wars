@@ -12,7 +12,7 @@ const AGENTS = [
 ] as const
 function hash(s:string){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0)/4294967295}
 function score(t:Tok, strat:string){
-  const mcap=t.total_supply*t.nav_price, multDev=(t.multiplier-1)*10000, jitter=hash(t.symbol+strat)*0.15
+  const mcap=t.total_supply*t.nav_price, multDev=Math.min((t.multiplier-1)*10000,20), jitter=hash(t.symbol+strat)*0.15
   switch(strat){
     case 'momentum': return Math.log10(mcap+1)*2+t.nav_price/100+jitter
     case 'dividend': return multDev*3+Math.log10(mcap+1)+jitter
