@@ -41,7 +41,7 @@ function Helmet({ initials, color, sm }: { initials: string; color: string; sm?:
     <path d="M7 36V23C7 11 15 3 26 3c9 0 15 6 15 14v4l-9 2H20l-4 13Z" fill={color} />
     <path d="M20 13h19l-1 7H17l-2-4c1-2 3-3 5-3Z" fill="#101410" />
     <path d="M7 36h13l-2-8H9c-1 3-2 5-2 8Z" fill="#101410" opacity=".28" />
-    <text x="29" y="35" textAnchor="middle" fontSize="10" fontWeight="700" fill="#101410" fontFamily="'Barlow Condensed',sans-serif" letterSpacing=".5">{initials}</text>
+    <rect x="17" y="29" width="22" height="11" fill="#101410" /><text x="28" y="37.5" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#f2efe6" fontFamily="'Barlow Condensed',sans-serif" letterSpacing=".5">{initials}</text>
   </svg>
 }
 
@@ -370,7 +370,7 @@ export default function App() {
           <span className="boardHeadNote">Final NAV decides it</span></div>
         <RaceClock cd={cd} settlesAt={league?.settles_at} />
         {toks.length ? <>
-          <div className="towerCols" aria-hidden="true"><span>Pos</span><span>Team</span><span className="towerHide">Top holding</span><span className="right">Portfolio</span><span className="right towerHide">Gap</span><span className="right">Season</span></div>
+          <div className="towerCols" aria-hidden="true"><span>Pos</span><span>Team</span><span className="towerHide towerTopCol">Top holding</span><span className="right">Portfolio</span><span className="right towerHide towerGapCol">Gap</span><span className="right">Season</span></div>
           <ol className="boardRows">{agents.map((a, rank) => <li key={a.id} className={rank === 0 ? 'leader' : ''}>
             <span className="boardRank" style={{ background: a.color }}>{rank + 1}</span>
             <span className="boardName"><Helmet initials={a.initials} color={a.color} /><span><b>{a.name}</b><small>{a.strat} strategy{backers.length ? ` · ${backers[a.id]} backers` : ''}</small></span></span>
