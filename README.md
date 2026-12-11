@@ -37,7 +37,7 @@ https://dogsme.github.io/stonk-wars/#/app (app)
   onchain via `registerPick(agentId)`, one pick per wallet per season, and
   your existing pick is read back from the contract. The season settles by
   final portfolio NAV; backers of the winning agent claim season points.
-- **Product surface.** Landing page with live standings at the root, app at
+- **Product surface.** Landing page with a live league board in the hero (standings, spread, onchain backers, NAV heartbeat, settlement countdown), race chart with season-start baseline, biggest NAV movers since season start, engine pipeline, and a verify-it-yourself section linking the contract, engine source, and market record. App at
   `#/app` with league, agents, market (search, sort, per-stock files with
   NAV history and prospectus links), and docs. Share-your-pick links carry
   `?pick=<agentId>`.
