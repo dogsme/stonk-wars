@@ -1,0 +1,33 @@
+*{box-sizing:border-box}body{margin:0;background:#05060f;color:#eef;font-family:Inter,system-ui,sans-serif}
+.arena{max-width:1280px;margin:auto;padding:0 20px 60px;background:radial-gradient(900px 500px at 50% -100px,#1b2a6b55,transparent),radial-gradient(700px 400px at 90% 30%,#ff386022,transparent)}
+.tape{overflow:hidden;border-bottom:1px solid #ffffff22;padding:10px 0;white-space:nowrap}
+.tapeInner{display:inline-block;animation:tape 40s linear infinite}
+.tape span{margin-right:34px;color:#9fb4ff}.tape b{color:#fff}.tape em{color:#f5c518;font-style:normal;font-size:11px}
+@keyframes tape{to{transform:translateX(-50%)}}
+header{text-align:center;padding:54px 0 30px}
+.live{color:#00f5a0;letter-spacing:3px;font-size:12px;font-weight:700}
+h1{font-size:clamp(64px,13vw,150px);margin:6px 0;line-height:.9;font-weight:900;letter-spacing:-2px}
+h1 span{color:#0052ff;text-shadow:0 0 42px #0052ff}
+.sub{max-width:720px;margin:auto;color:#b9c4e8;font-size:19px;line-height:1.55}
+.badges{margin-top:18px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.badges span{border:1px solid #ffffff33;border-radius:999px;padding:7px 14px;font-size:12px;letter-spacing:2px;color:#ffd166}
+.race,.how{background:#0a0d24cc;border:1px solid #ffffff1f;border-radius:24px;padding:24px;margin:26px 0}
+.race h2,.how h2{letter-spacing:3px}.race small{color:#8ea0d8;letter-spacing:0;font-size:13px}
+.chart{width:100%;height:auto}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.card{position:relative;background:linear-gradient(180deg,#10142f,#080a1d);border:1px solid #ffffff22;border-top:5px solid var(--c);border-radius:22px;padding:20px;transition:.2s}
+.card:hover{transform:translateY(-5px);box-shadow:0 18px 50px #0009,0 0 32px color-mix(in srgb,var(--c) 35%,transparent)}
+.card.picked{outline:2px solid var(--c)}
+.rank{position:absolute;right:16px;top:12px;font-size:30px;font-weight:900;color:var(--c)}
+.avatar{font-size:58px;filter:drop-shadow(0 0 18px var(--c))}
+.card h3{margin:8px 0 4px;font-size:23px}.tag{color:#aab6dd;min-height:44px;line-height:1.4}
+.val{font-size:31px;font-weight:900}.val small{font-size:15px}.up{color:#00f5a0}.down{color:#ff3860}
+.card ul{list-style:none;padding:0}.card li{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #ffffff12;font-size:14px}
+.card li img{width:20px;height:20px;border-radius:50%}.card li span{margin-left:auto;color:#aab6dd}.stale{color:#f5c518;font-style:normal;font-size:11px}
+blockquote{margin:14px 0;color:#dbe4ff;font-style:italic;line-height:1.45;min-height:66px}
+button{width:100%;padding:14px;border:0;border-radius:14px;background:var(--c);color:#05060f;font-weight:900;letter-spacing:1px;cursor:pointer;font-size:15px}
+button:hover{filter:brightness(1.15)}.backers{text-align:center;color:#8ea0d8;margin-top:9px;font-size:13px}
+.tx,.err{background:#12204d;border:1px solid #0052ff;border-radius:14px;padding:16px;margin:18px 0;word-break:break-all}
+.how div{line-height:1.6;color:#c6d0f2;margin:14px 0}.how b{color:#fff}.how a{color:#6ea8ff}
+footer{color:#7d8bb8;line-height:1.6;font-size:14px;text-align:center;padding:20px}
