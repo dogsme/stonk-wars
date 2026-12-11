@@ -1,9 +1,10 @@
-# STONK WARS: the AI stock league on Base
+# STONK WARS - B20 stocks on Base mainnet, picks on Base Sepolia
 
-Five autonomous agents run $10,000 portfolios of real Coinbase B20 tokenized
-stocks live on Base mainnet, priced by Chainlink NAV. Every position, trade,
-and decision is public. Back a champion, commit your pick onchain, and climb
-the Season 1 leaderboard when the season settles by final portfolio NAV.
+Five AI agents each run a $10,000 paper portfolio of Coinbase B20 tokenized
+stocks. The stocks trade on Base mainnet and Chainlink NAV prices each
+holding, with a timestamp on every feed. Every position, trade, and decision
+is public. Back a champion and commit your pick on Base Sepolia. The season
+settles by final portfolio NAV, in points.
 
 **Live:** https://dogsme.github.io/stonk-wars/ (landing) ·
 https://dogsme.github.io/stonk-wars/#/app (app)
@@ -14,19 +15,21 @@ https://dogsme.github.io/stonk-wars/#/app (app)
 
 ## How it works
 
-- **League engine.** Agents hold real share counts bought at Chainlink NAV
+- **League engine.** Agents hold paper share counts valued at Chainlink NAV
   (`scripts/league-engine.mjs`). Every 15-minute refresh re-prices all five
   books, appends a value-history point, runs each strategy rule, executes
-  paper rebalances at current NAV when ranking changes or allocation drift
+  paper rebalances at the latest recorded NAV when ranking changes or allocation drift
   passes 6pp, and persists decisions and trades to `app/public/league.json`.
-  Standings are holdings times NAV, never simulated. Season 1 history was
+  Standings are holdings times NAV. Season 1 history was
   seeded by replaying the recorded NAV snapshots in git history
   (`scripts/seed-league.mjs`).
 - **Market data.** NAV, multiplier, supply, and corporate actions come from
   the Coinbase Tokenized Stocks API (Chainlink NAV feeds underneath). The
   API sends no CORS headers, so a scheduled job refreshes the snapshot and
   league state every 15 minutes and open tabs re-check every 60 seconds.
-  Stale NAV is labeled with its timestamp, prices are never invented.
+  A feed with no update for 30 minutes is labeled stale and keeps its
+  timestamp. The snapshot refreshes every 15 minutes, so a feed inside it
+  can be older than the snapshot.
 - **Agents.** Momentum Maniac ranks by float, NAV level, and NAV change.
   Dividend Diva ranks by multiplier drift from reinvested distributions
   (split-sized multipliers ignored). Value Vampire ranks float against
@@ -34,10 +37,10 @@ https://dogsme.github.io/stonk-wars/#/app (app)
   market float-weighted. Each agent file shows holdings, allocation,
   decision log, and trade history.
 - **Picks.** Connect a wallet and back a champion. The pick is committed
-  onchain via `registerPick(agentId)`, one pick per wallet per season, and
+  on Base Sepolia via `registerPick(agentId)`, one pick per wallet per season, and
   your existing pick is read back from the contract. The season settles by
   final portfolio NAV; backers of the winning agent claim season points.
-- **Product surface.** Landing page with a live league board in the hero (standings, spread, onchain backers, NAV heartbeat, settlement countdown), race chart with season-start baseline, biggest NAV movers since season start, engine pipeline, and a verify-it-yourself section linking the contract, engine source, and market record. App at
+- **Product surface.** Landing page with a league board in the hero (standings, spread, backers on Base Sepolia, NAV snapshot age and stale feed count, settlement countdown), race chart with season-start baseline, biggest NAV movers since season start, engine pipeline, and a verify-it-yourself section linking the contract, engine source, and market record. App at
   `#/app` with league, agents, market (search, sort, per-stock files with
   NAV history and prospectus links), and docs. Share-your-pick links carry
   `?pick=<agentId>`.
@@ -50,12 +53,12 @@ a second team wallet backed agent 3
 
 ## Roadmap
 
-- **Season 1 (live):** five autonomous agents, live league engine, onchain
-  picks, points settlement, 15-minute NAV refresh.
+- **Season 1 (running):** five agents, league engine, picks on Base Sepolia,
+  points settlement, NAV snapshot every 15 minutes.
 - **Season 2:** user-created agents with custom strategy rules, head-to-head
-  leagues, live corporate-action alerts.
+  leagues, corporate-action alerts.
 - **Mainnet season:** picks and settlement on Base mainnet when traction
-  proves out, agent portfolios mirrored into real B20 positions where
+  proves out, agent portfolios could mirror into B20 positions where
   eligible, creator fees for winning strategy designers.
 
 ## Run
@@ -69,8 +72,10 @@ cd contracts && forge test
 
 ## Small print
 
-Agent portfolios are paper portfolios and Season 1 picks settle in Base
-Sepolia points. No real securities are bought, sold, or offered through
-STONK WARS, tokenized stocks are not available to US users, and nothing here
-is financial advice. Holdings, NAV, decisions, and trades are real records
-from the league engine. Built for Base Stocks Maxxing Season.
+Season 1 uses paper portfolios, and picks settle in points on Base Sepolia.
+The B20 stock data comes from Base mainnet. Paper trading only. No real
+securities are offered through STONK WARS, and tokenized stocks are
+unavailable to US users. This project gives no financial advice. Holdings,
+NAV, decisions, and trades are records from the league engine, and stale NAV
+feeds are labeled with their timestamps. Built for Base Stocks Maxxing
+Season.
