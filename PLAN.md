@@ -19,7 +19,7 @@
 
 ## Submission checklist
 - [ ] Live URL reachable, real NAV data, stale badges honest
-- [ ] Contract on Base Sepolia, address + tx in README/app
+- [x] Contract on Base Sepolia, address + tx in README/app
 - [ ] Public GitHub repo, README complete
 - [ ] Demo video 60-90s plays
 - [ ] X post draft approved by user, tags @buildonbase
@@ -29,6 +29,6 @@
 ## Status 2026-12-11 22:45 WIB
 - Live: https://dogsme.github.io/stonk-wars/ (GitHub Pages; Vercel connector not connected, connect_url needed for Vercel route with live /api proxy)
 - Repo: https://github.com/dogsme/stonk-wars
-- Contract tests 5/5 pass. Deploy BLOCKED on Sepolia gas: fresh deployer 0x85056c6F7C74D6E4916B89F85E1F65dD727D1312 balance 0, no no-auth faucet works (tested Prim, ClawQuests, Triangle). Human faucet: https://faucet.zalalena.com/base (captcha only) or CDP portal. Fund deployer, then forge create + set VITE_CONTRACT_ADDRESS + redeploy.
+- Contract tests 5/5 pass. DEPLOYED 2026-12-11 22:46 WIB: StonkWars at 0x838a19c7D841ffa2F9898212e1a068441f9bF581 on Base Sepolia, deploy tx 0xd6bd4f01f4049b99b960498b874f478ae6882904c525d3af3c9c2ac4f5ccba2c, deployer 0x3eb215b94134F186F878F42B42263de862AE3b46 (user funded 0.01 Sepolia ETH; the earlier 0x8505...1312 wallet key was lost, its 0.01 testnet ETH stranded). Two team demo picks seeded: agent 0 tx 0x097b98224530f4342dafc3a320119799e53fc794a9c95c2846026cc9a17c5e5a, agent 3 tx 0x8621f1fde768eead21146c59698a2d358f11cde832239af01ee4ac2917050e81, backerCounts(1)=[1,0,0,1,0]. App rebuilt with VITE_CONTRACT_ADDRESS, redeployed to GitHub Pages, contract verified in live bundle.
 - Data: 13 names carry NAV right now; snapshot baked with timestamp, stale badges on. Refresh snapshot Sat evening before submit.
 - Demo video not yet rendered; storyboard in SUBMISSION.md.

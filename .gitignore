@@ -4,3 +4,4 @@ deployer.key
 .env*
 out
 cache
+demo2.key

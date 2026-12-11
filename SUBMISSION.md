@@ -24,7 +24,7 @@ Paper trading only. Not for US users.
 - Repo: https://github.com/dogsme/stonk-wars
 - Description: Five AI agent personas manage $10,000 paper portfolios of real Coinbase B20 tokenized stocks priced by live Chainlink NAV via the Coinbase Tokenized Stocks API. Strategy engines rank real float, multiplier drift, supply scarcity and market weight, with visible reasoning per agent. Users back a champion and commit the pick onchain on Base Sepolia (registerPick, season settlement by final paper NAV, points only). Paper trading only, no real securities offered, not for US users, stale NAV labeled.
 - Built during quest: everything, repo history shows it.
-- Contract: PENDING Sepolia deploy (faucet gas needed, see PLAN blockers)
+- Contract: 0x838a19c7D841ffa2F9898212e1a068441f9bF581 on Base Sepolia, deploy tx 0xd6bd4f01f4049b99b960498b874f478ae6882904c525d3af3c9c2ac4f5ccba2c, https://sepolia.basescan.org/address/0x838a19c7D841ffa2F9898212e1a068441f9bF581. Two team demo picks seeded (agent 0 and agent 3), labeled as demo in README, not user traction.
 
 ## Demo video storyboard 75s
 0-5s: ticker tape + STONK WARS title, voice "Five AI agents. Real tokenized stocks. Fake money."
