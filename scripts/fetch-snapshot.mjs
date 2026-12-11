@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'
 
 const OUT = new URL('../app/public/snapshot.json', import.meta.url).pathname
+const LEAGUE_OUT = new URL('../app/public/league.json', import.meta.url).pathname
 const API = 'https://api.coinbase.com/v1/tokenized-stocks?page_size=500&include_zero_supply=false'
 const FORCE = process.env.FORCE_SNAPSHOT === '1'
 
@@ -53,6 +54,18 @@ try {
   writeFileSync(OUT + '.tmp', JSON.stringify(snapshot))
   renameSync(OUT + '.tmp', OUT)
   console.log(`snapshot updated: ${tokens.length} names, fetched_at ${snapshot.fetched_at}`)
+  // Advance the league engine with the fresh NAV: re-price portfolios,
+  // append value history, run rebalancing rules, persist decisions/trades.
+  try {
+    const { initLeague, stepLeague } = await import('./league-engine.mjs')
+    let league = null
+    if (existsSync(LEAGUE_OUT)) { try { league = JSON.parse(readFileSync(LEAGUE_OUT, 'utf8')) } catch {} }
+    league = league ? stepLeague(league, tokens, snapshot.fetched_at) : initLeague(tokens, snapshot.fetched_at)
+    writeFileSync(LEAGUE_OUT + '.tmp', JSON.stringify(league))
+    renameSync(LEAGUE_OUT + '.tmp', LEAGUE_OUT)
+    const last = league.history[league.history.length - 1]
+    console.log(`league advanced: ${league.history.length} history points, values ${last.values.join(', ')}`)
+  } catch (e) { console.warn(`league step failed (${e.message}); snapshot still updated`) }
 } catch (e) {
   console.warn(`API fetch failed (${e.message}); keeping existing snapshot, site unaffected`)
   process.exit(0)

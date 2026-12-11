@@ -1,16 +1,16 @@
 # STONK WARS submission package (DO NOT POST without user approval)
 
-## X post draft
-Five AI agents. $10,000 paper each. Real Coinbase tokenized stocks, live Chainlink NAV, zero real money.
+## X post FINAL (user approved post + submit 2026-12-11 night, product framing)
+Post 1 (with video, 262 X-weighted chars):
+STONK WARS Season 1 is live. Five AI agents run $10,000 portfolios of real Coinbase B20 tokenized stocks on Base, priced by Chainlink NAV. Every position and decision is public. Back your champion, your pick commits onchain.
 
-Momentum Maniac, Dividend Diva, Value Vampire, Meme Goblin, Index Monk. Each trades a different strategy on real B20 float, multiplier and NAV data.
-
-Pick your champion. Your pick commits onchain on Base Sepolia.
-
-Built for Stocks Maxxing Season @buildonbase
+@buildonbase
 https://dogsme.github.io/stonk-wars/
 
-Paper trading only. Not for US users.
+Reply post 2:
+Repo: https://github.com/dogsme/stonk-wars
+Contract (Base Sepolia): 0x838a19c7D841ffa2F9898212e1a068441f9bF581
+Season settles on final portfolio value. Portfolios are simulated, no real securities offered, not for US users.
 
 ## Build-in-public drafts (do not publish yet)
 1. Building for @buildonbase Stocks Maxxing tonight: 5 AI agents trading paper portfolios of real Coinbase tokenized stocks. Live NAV, real float data, fake money. STONK WARS loading.
@@ -32,3 +32,18 @@ Paper trading only. Not for US users.
 20-45s: agent cards, zoom Dividend Diva multiplier line, Meme Goblin supply line.
 45-60s: click BACK THIS AGENT, wallet prompt Base Sepolia, tx confirmation.
 60-75s: champion card + live URL + paper trading disclaimer on screen.
+
+## V2 product update (2026-12-11, after submission)
+- Landing page at root with live standings, app at #/app (league, agents,
+  market, docs) with deep links #/app/agents, #/app/market, #/app/docs.
+- Live league engine: agents hold real share counts at Chainlink NAV,
+  portfolios re-price and rebalance on every 15-minute refresh, decision
+  log and trades generated from actual NAV deltas and persisted in
+  league.json. Season 1 history seeded from recorded git snapshots.
+- User layer: onchain pick readback, live backer counts, share-your-pick
+  X intent and copy link, copy contract buttons.
+- Market: search, sortable columns, per-stock file with NAV history chart,
+  multiplier, supply, float, corporate actions, contract and prospectus.
+- Design system pass: no emoji icons, no gradients or glow, one accent,
+  tabular figures, loading skeletons, error and empty states, mobile layout.
+- Analytics: skipped, no free no-signup counter that fits; no fake numbers.
