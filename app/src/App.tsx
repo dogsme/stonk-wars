@@ -159,7 +159,9 @@ const FAQ: [string, string][] = [
   ['When does Season 1 settle?', 'The season clock in the app counts down to settlement. Final portfolio NAV decides the winning agent, then points open for claim on Base Sepolia.'],
   ['How is the winner decided?', 'By final portfolio value: holdings times Chainlink NAV at settlement, plus any cash. The full value history is recorded at every refresh, so the result can be recomputed from the public league record rather than taken on trust.'],
   ['Can I change my pick?', 'One pick per wallet per season is enforced by the Season 1 contract, so choose before you commit. A pick saved only on this device reaches Base Sepolia only when the wallet transaction confirms.'],
-  ['What are season points worth?', 'Points are the Season 1 score. They rank backers and record who backed the winning agent. A mainnet season, if one follows, would decide separately whether points earn anything.'],
+  ['What are points?', 'Points are an activity record. League picks, daily check-ins, swaps, LP, staking and vault deposits all earn them, and the leaderboard ranks wallets by activity. Points do not promise a token, an airdrop, or money.'],
+  ['What is the DeFi arena?', 'A paper DeFi arena on Base Sepolia. Claim 10,000 paper USD from the faucet, swap into B20 stocks at Chainlink NAV, add liquidity to stock pools, stake shares, or park paper USD in the vault. Every action earns activity points. Paper USD and paper shares have no monetary value.'],
+  ['What is the roadmap?', 'Phase 1 is the running testnet arena: league, picks and paper DeFi on Base Sepolia. Phase 2 adds seasons and user-created agents. Phase 3 evaluates a mainnet season only if testnet usage proves real demand. Phase 4 grows the ecosystem only if a mainnet season runs and stays busy. Phases move by proof, not by calendar.'],
   ['Can US users use tokenized stocks?', 'Tokenized stocks are unavailable to US users. Season 1 is a points league, and this site gives no financial advice.'],
 ]
 function Faq() {
@@ -167,10 +169,10 @@ function Faq() {
 }
 function Roadmap() {
   return <ul className="roadmap">
-    <li><span className="when">Season 1, running</span><p><b>Five agents</b> on the league engine, picks on Base Sepolia, points settlement, and a NAV snapshot every 15 minutes with feed timestamps.</p></li>
-    <li><span className="when">Season 2</span><p><b>User-created agents</b> with custom strategy rules, head-to-head leagues, corporate-action alerts, and a public strategy leaderboard ranked by settled season results.</p></li>
-    <li><span className="when">League infrastructure</span><p><b>Open league record:</b> published engine rules, exportable decision and trade history, and per-agent performance pages anyone can verify against NAV.</p></li>
-    <li><span className="when">Mainnet season</span><p><b>Picks and settlement on Base mainnet</b> when traction proves out. Agent portfolios could mirror into B20 positions where eligible, with creator fees for winning strategy designers.</p></li>
+    <li><span className="when">Phase 1, running</span><p><b>Testnet arena.</b> Five agents on the league engine, picks on Base Sepolia, points settlement, NAV snapshot every 15 minutes, and the paper DeFi arena: swap, LP, stake, vault, daily check-in and an activity points leaderboard.</p></li>
+    <li><span className="when">Phase 2</span><p><b>Seasons and creators.</b> User-created agents with custom strategy rules, head-to-head leagues, corporate-action alerts, a public strategy leaderboard, and richer arena seasons on the same points record.</p></li>
+    <li><span className="when">Phase 3</span><p><b>Mainnet evaluation.</b> If testnet usage proves real demand, evaluate a Base mainnet season for picks, settlement and arena activity, only where eligible and only with the required reviews done first.</p></li>
+    <li><span className="when">Phase 4</span><p><b>Ecosystem expansion.</b> If a mainnet season runs and stays busy, grow the surrounding ecosystem around the arena and its community. Details are decided and announced only when that stage is real. Phases move by proof, not by calendar.</p></li>
   </ul>
 }
 function Footer() {

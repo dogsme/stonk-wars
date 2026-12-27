@@ -90,13 +90,26 @@ points accrual, LP accrual, leaderboard, price updates and revert paths
 
 ## Roadmap
 
-- **Season 1 (running):** five agents, league engine, picks on Base Sepolia,
-  points settlement, NAV snapshot every 15 minutes.
-- **Season 2:** user-created agents with custom strategy rules, head-to-head
-  leagues, corporate-action alerts.
-- **Mainnet season:** picks and settlement on Base mainnet when traction
-  proves out, agent portfolios could mirror into B20 positions where
-  eligible, creator fees for winning strategy designers.
+Roadmap phases are ordered by proof, not by calendar. A phase starts when
+the previous one works in public and people actually use it.
+
+- **Phase 1, testnet arena (running):** five agents on the league engine,
+  picks on Base Sepolia, points settlement, NAV snapshot every 15 minutes,
+  and the paper DeFi arena with swap, LP, stake, vault, daily check-in and
+  an activity points leaderboard.
+- **Phase 2, seasons and creators:** user-created agents with custom
+  strategy rules, head-to-head leagues, corporate-action alerts, public
+  strategy leaderboard, and richer arena seasons built on the same points
+  record.
+- **Phase 3, mainnet evaluation:** if testnet usage proves real demand,
+  evaluate a Base mainnet season for picks, settlement and arena activity,
+  only where eligible and only with the required reviews done first.
+- **Phase 4, ecosystem expansion:** if a mainnet season runs and stays
+  busy, grow the surrounding ecosystem around the arena and its community.
+  Details are decided and announced only when that stage is real.
+
+Points today are an activity record. They do not promise a token, an
+airdrop, or money, and there is no presale.
 
 ## Run
 
