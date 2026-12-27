@@ -176,8 +176,9 @@ The app has a Swap screen (`#/app/swap`) quoting live routes from the
 Relay testnet API (`https://api.testnets.relay.link`): Base Sepolia and
 Sepolia, native ETH. Every quote carries a platform fee of 0.25% of the
 input (25 bps) as a Relay `appFees` entry. The recipient constant lives in
-`app/src/Relay.tsx` (`PLATFORM_FEE_RECIPIENT`, currently the platform agent
-wallet) and must be confirmed before any mainnet use. Mainnet swap and
-bridge are not enabled. Relay testnets have no real DEX liquidity, so
+`app/src/Relay.tsx` (`PLATFORM_FEE_RECIPIENT`). On testnet the fee goes to
+the platform agent wallet, by owner decision on 27 Dec 2026. Mainnet swap
+and bridge are not enabled, and the owner sets the mainnet fee recipient
+before mainnet opens. Relay testnets have no real DEX liquidity, so
 testnet routes are bridge routes. Sources: https://docs.relay.link/references/api/api_guides/testnet
 and the Relay app fees guide at https://docs.relay.link

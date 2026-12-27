@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 // Platform fee config. One place only. 25 bps = 0.25% of the input amount,
 // collected by Relay as an app fee and accrued to this recipient.
-// Recipient is the platform agent wallet. Confirm before mainnet use.
+// Testnet recipient is the platform agent wallet (owner decision 27 Dec 2026).
+// The owner sets the mainnet recipient before mainnet opens.
 export const PLATFORM_FEE_BPS = '25'
 export const PLATFORM_FEE_RECIPIENT = '0xd82053F880a6495C554D6565Cfe50c7a325Ac897'
 
@@ -120,7 +121,7 @@ export default function Relay({ account, onConnect }: { account: string; onConne
 
   return <section className="block blockApp">
     <div className="blockHead"><h2>Swap and bridge</h2></div>
-    <p className="blockSub">Routes and quotes come from Relay. Testnet only for now: Base Sepolia and Sepolia, native ETH. Relay testnets have no real DEX liquidity, so routes here are bridge routes, and mainnet stays off until the fee recipient is confirmed.</p>
+    <p className="blockSub">Routes and quotes come from Relay. Testnet only for now: Base Sepolia and Sepolia, native ETH. Relay testnets have no real DEX liquidity, so routes here are bridge routes. On testnet the platform fee goes to the platform agent wallet. Mainnet stays off, and the owner sets the mainnet fee recipient before it opens.</p>
 
     <div className="relayGrid">
       <div className="panel relayPanel">
@@ -138,7 +139,7 @@ export default function Relay({ account, onConnect }: { account: string; onConne
             {CHAINS.map(c => <option key={c.id} value={c.id}>{c.name} - ETH</option>)}
           </select>
         </label>
-        <p className="muted">Recipient: {account ? short(account) + ' (your wallet)' : 'your wallet, after you connect'}. Platform fee 0.25% of the input, taken by Relay as an app fee to {short(PLATFORM_FEE_RECIPIENT)}.</p>
+        <p className="muted">Recipient: {account ? short(account) + ' (your wallet)' : 'your wallet, after you connect'}. Platform fee 0.25% of the input, taken by Relay as an app fee to the platform agent wallet {short(PLATFORM_FEE_RECIPIENT)} on testnet. The owner sets the mainnet recipient before mainnet opens.</p>
         <button className="btn btnAccent btnLg" disabled={state === 'quoting' || state === 'sending'} onClick={getQuote}>
           {state === 'quoting' ? 'Getting quote...' : 'Get quote'}</button>
         {!account && <p className="muted">Quotes work without a wallet. Sending needs one. <button type="button" className="btn btnGhost btnSm" onClick={onConnect}>Connect wallet</button></p>}
