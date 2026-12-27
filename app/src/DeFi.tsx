@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 
 export type DeFiTok = { symbol: string; name: string; nav_price: number; icon_url?: string; nav_price_updated_at?: string; contract_address?: string; multiplier?: number; total_supply?: number }
 
