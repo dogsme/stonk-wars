@@ -10,6 +10,8 @@ settles by final portfolio NAV, in points.
 https://dogsme.github.io/stonk-wars/#/app (app)
 **Season 1 contract (Base Sepolia):** [`0x838a19c7D841ffa2F9898212e1a068441f9bF581`](https://sepolia.basescan.org/address/0x838a19c7D841ffa2F9898212e1a068441f9bF581)
 **Deploy tx:** [`0xd6bd4f01f4049b99b960498b874f478ae6882904c525d3af3c9c2ac4f5ccba2c`](https://sepolia.basescan.org/tx/0xd6bd4f01f4049b99b960498b874f478ae6882904c525d3af3c9c2ac4c)
+**Paper DeFi contract (Base Sepolia):** [`0x5802aaf4f52bb31da60d3d5d512726dd8bab53bd`](https://sepolia.basescan.org/address/0x5802aaf4f52bb31da60d3d5d512726dd8bab53bd)
+**DeFi deploy tx:** [`0x3ac20d4516df83c6e0f8e2c444d54c3417d4042d4e004a898442e2e9843d8ae6`](https://sepolia.basescan.org/tx/0x3ac20d4516df83c6e0f8e2c444d54c3417d4042d4e004a898442e2e9843d8ae6) (2026-12-27)
 **Track:** Agentic Stock Finance, Base Stocks Maxxing Season
 **Submitted:** 2026-12-11, X post https://x.com/zeroxaby/status/2131418888093216848
 
@@ -51,6 +53,41 @@ traction): deployer backed agent 0
 a second team wallet backed agent 3
 ([tx](https://sepolia.basescan.org/tx/0x8621f1fde768eead21146c59698a2d358f11cde832239af01ee4ac2917050e81)).
 
+## Paper DeFi arena (swap, LP, stake, vault, points)
+
+`contracts/src/StonkDeFi.sol` runs a full paper DeFi suite on Base Sepolia,
+priced at owner-set NAV seeded from the real Chainlink NAV snapshot for the
+13 tracked B20 stocks (owner can refresh prices with `setPrices`). The app
+exposes it at `#/app/defi`, with an onchain mode and a clearly labelled
+local simulation mode with the same rules. Frontend address comes from
+`VITE_DEFI_ADDRESS`, defaulting to the deployed contract above.
+
+- **Faucet:** claim 10,000 paper USD every 24 hours, +10 points.
+- **Daily check-in:** +100 points every 24 hours.
+- **Swap:** buy or sell paper shares at NAV. The 0.30% fee goes to that
+  stock's pool. 1 point per $100 swapped.
+- **Pools / LP:** add paper USD to a stock pool; half stays as USD reserve,
+  half converts to stock reserve at NAV. LP shares track your slice, swap
+  fees grow the pool, removal returns USD plus stock pro-rata.
+  1 point per $50 added, plus 1 per $50 per day while pooled.
+- **Stake:** stake paper shares, 1 point per $100 staked per day, unstake
+  any time with no lockup.
+- **Vault:** park paper USD, 1 point per $200 per day, withdraw any time.
+  Yield is points only, never money.
+- **Points:** accrued points bank on any action or via `claimPoints()`.
+  `leaderboard()` returns every registered wallet and its points including
+  pending accrual; the app sorts and ranks them.
+
+Points rank activity in the arena. They do not promise a token, an airdrop,
+or money. There is no presale. Team seed activity (faucet, check-in, an
+NVDAc swap, LP, stake and vault deposit from the deployer wallet) proves
+the flow end to end and is not user traction.
+
+Tests: `cd contracts && forge test` covers faucet cooldown, check-in, swap
+buy/sell with fees, LP add/remove including fee earnings, stake and vault
+points accrual, LP accrual, leaderboard, price updates and revert paths
+(11 DeFi tests, 16 total with the league contract).
+
 ## Roadmap
 
 - **Season 1 (running):** five agents, league engine, picks on Base Sepolia,
@@ -72,7 +109,7 @@ cd contracts && forge test
 
 ## Small print
 
-Season 1 uses paper portfolios, and picks settle in points on Base Sepolia.
+Season 1 uses paper portfolios, and picks settle in points on Base Sepolia. The DeFi arena is paper trading on testnet only: paper USD and paper shares have no monetary value, there is no presale, and points do not promise a token, an airdrop, or money.
 The B20 stock data comes from Base mainnet. Paper trading only. No real
 securities are offered through STONK WARS, and tokenized stocks are
 unavailable to US users. This project gives no financial advice. Holdings,

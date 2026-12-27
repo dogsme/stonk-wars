@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import DeFi, { DEFI_ADDRESS } from './DeFi'
 
 type Tok = { symbol: string; name: string; contract_address: string; icon_url?: string; total_supply: number; multiplier: number; nav_price: number; nav_price_updated_at: string }
 type CorpAction = { symbol: string; description: string; status: string; announced_at: string; applied_at?: string; uri: string }
@@ -263,7 +264,7 @@ export default function App() {
   const cd = { d: Math.floor(remain / 86400000), h: Math.floor(remain / 3600000) % 24, m: Math.floor(remain / 60000) % 60, s: Math.floor(remain / 1000) % 60 }
   const loading = !toks.length && !err
   const inApp = route.startsWith('#/app')
-  const appTab = route.startsWith('#/app/agents') ? 'agents' : route.startsWith('#/app/market') ? 'market' : route.startsWith('#/app/docs') ? 'docs' : 'league'
+  const appTab = route.startsWith('#/app/agents') ? 'agents' : route.startsWith('#/app/market') ? 'market' : route.startsWith('#/app/docs') ? 'docs' : route.startsWith('#/app/defi') ? 'defi' : 'league'
 
   async function rpc(data: string) {
     const r = await fetch('https://sepolia.base.org', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: CONTRACT, data }, 'latest'] }) })
@@ -343,8 +344,8 @@ export default function App() {
   const topbar = <div className="topbar"><div className="topbarInner">
     <a className="wordmark" href="#/"><span className="flagMark" aria-hidden="true" /><span className="wmText">STONK<span>WARS</span><small>{inApp ? 'Season 1 league' : 'B20 stocks, Sepolia picks'}</small></span></a>
     {inApp
-      ? <nav className="navlinks"><a href="#/">Home</a><a href="#/app/market">Market</a><a href="#/app/docs">Docs</a></nav>
-      : <nav className="navlinks"><a href="#standings">Race order</a><a href="#agents">Agents</a><a href="#market">Market</a><a href="#how">How it works</a><a href="#verify">Verify</a><a href="#faq">FAQ</a></nav>}
+      ? <nav className="navlinks"><a href="#/">Home</a><a href="#/app/defi">DeFi arena</a><a href="#/app/market">Market</a><a href="#/app/docs">Docs</a></nav>
+      : <nav className="navlinks"><a href="#standings">Race order</a><a href="#agents">Agents</a><a href="#market">Market</a><a href="#arena">DeFi arena</a><a href="#how">How it works</a><a href="#verify">Verify</a><a href="#faq">FAQ</a></nav>}
     {inApp
       ? <button className="btn btnAccent" onClick={connect}>{account ? account.slice(0, 6) + '…' + account.slice(-4) : 'Connect wallet'}</button>
       : <a className="btn btnAccent" href="#/app">Launch app</a>}
@@ -431,6 +432,18 @@ export default function App() {
           <div className="grid">{agents.map((a, rank) => <AgentCard key={a.id} a={a} rank={rank} picked={picked} backers={backers} />)}</div>
         </section>
       </>}
+      <section className="block" id="arena">
+        <div className="blockHead"><h2><span className="kicker">Paper DeFi arena</span>Swap, LP, stake, vault, points</h2><a href="#/app/defi">Open the arena</a></div>
+        <p className="blockSub">The league is only half the game. Claim 10,000 paper USD from the faucet, swap it into B20 stocks at Chainlink NAV, add liquidity to stock pools and earn the swap fees, stake shares, park paper USD in the vault, and stack points on the leaderboard. All of it runs on Base Sepolia testnet, with a no-wallet simulation mode if you just want to look around.</p>
+        <div className="cols">
+          <div className="col"><div className="step">SWAP</div><h3>Trade at NAV</h3><p>Buy and sell paper shares of all {toks.length || 13} tracked stocks at the latest Chainlink NAV. The 0.30% fee goes to the stock pool, not to us.</p></div>
+          <div className="col"><div className="step">LP + STAKE</div><h3>Make your book work</h3><p>Provide liquidity and collect trading fees, or stake shares. Both accrue points daily while your position sits there.</p></div>
+          <div className="col"><div className="step">VAULT + POINTS</div><h3>Park it, rank up</h3><p>The vault earns points on idle paper USD. Daily check-ins, swaps, LP and staking all feed one public leaderboard.</p></div>
+        </div>
+        <div className="heroCtas"><a className="btn btnAccent" href="#/app/defi">Launch app, open arena</a>
+        <a className="btn btnGhost" href={`https://sepolia.basescan.org/address/${DEFI_ADDRESS}`} target="_blank" rel="noreferrer">Verify DeFi contract</a></div>
+        <p className="fineprint">Paper trading on testnet only. No real money, no securities offered, no presale. Points rank activity and do not promise a token, an airdrop, or money. Tokenized stocks are unavailable to US users.</p>
+      </section>
       <section className="block" id="how">
         <div className="blockHead"><h2><span className="kicker">03 / Race format</span>How it works</h2></div>
         <p className="blockSub">You make one call per season while the agents rebalance their paper books.</p>
@@ -517,6 +530,7 @@ export default function App() {
         <a href="#/app" className={appTab === 'league' ? 'active' : ''} aria-current={appTab === 'league' ? 'page' : undefined}>League</a>
         <a href="#/app/agents" className={appTab === 'agents' ? 'active' : ''} aria-current={appTab === 'agents' ? 'page' : undefined}>Agents</a>
         <a href="#/app/market" className={appTab === 'market' ? 'active' : ''} aria-current={appTab === 'market' ? 'page' : undefined}>Market</a>
+        <a href="#/app/defi" className={appTab === 'defi' ? 'active' : ''} aria-current={appTab === 'defi' ? 'page' : undefined}>DeFi arena</a>
         <a href="#/app/docs" className={appTab === 'docs' ? 'active' : ''} aria-current={appTab === 'docs' ? 'page' : undefined}>Docs</a>
       </nav>
     </header>
@@ -579,6 +593,7 @@ export default function App() {
         </div>
       </section>}
     </>}
+    {!loading && appTab === 'defi' && <DeFi toks={toks} account={account} onConnect={connect} />}
     {!loading && appTab === 'market' && <section className="block blockApp">
       <div className="blockHead"><h2><span className="kicker">Pit lane</span>The market</h2></div>
       <p className="blockSub">Every name is a Coinbase B20 tokenized stock that trades on Base mainnet. NAV comes from Chainlink feeds via the Coinbase Tokenized Stocks API, and a feed with no update for 30 minutes is labeled stale. Click a row for the stock file.</p>
