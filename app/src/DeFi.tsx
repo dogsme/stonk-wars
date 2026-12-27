@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 
 export type DeFiTok = { symbol: string; name: string; nav_price: number; icon_url?: string; nav_price_updated_at?: string; contract_address?: string; multiplier?: number; total_supply?: number }
 
-const DEPLOYED = '0x8fd947cf1ff03fa5ed72e18e19c091e993d3b880'
+const DEPLOYED = '0xa9350510dea33c08f48e4fd17eaf86dbea360913'
 export const DEFI_ADDRESS = (import.meta.env.VITE_DEFI_ADDRESS as string | undefined) || DEPLOYED
 const RPCS = ['https://base-sepolia-rpc.publicnode.com', 'https://sepolia.base.org']
 const RPC = RPCS[0]
@@ -60,13 +60,15 @@ type Sim = {
   held: Record<string, number>; staked: Record<string, number>; lp: Record<string, number>
   streak: number; platformFees: number; grantsPool: number
   stakeSince: Record<string, number>; lpSince: Record<string, number>; lastAccrual: number
+  pointsCarry?: number; pointsScale100?: boolean
   pools: Record<string, { usd: number; stock: number; shares: number }>
 }
 const emptySim = (): Sim => ({ usd: 0, points: 0, vault: 0, lastFaucet: 0, lastCheckIn: 0, held: {}, staked: {}, lp: {}, pools: {}, streak: 0, platformFees: 0, grantsPool: 0, stakeSince: {}, lpSince: {}, lastAccrual: 0 })
 const CHECKIN_FEE = 0.01
 const PLATFORM_BPS = 0.0025
 const penaltyRate = (since: number) => { if (!since) return 0; const age = (Date.now() - since) / 86400000; return age < 7 ? 0.01 : age >= 30 ? 0 : 0.01 * (30 - age) / 23 }
-const streakPoints = (day: number) => day <= 7 ? 5 : day <= 14 ? 7 : day <= 21 ? 10 : day <= 28 ? 14 : 20
+const streakPoints = (day: number) => day <= 7 ? 500 : day <= 14 ? 700 : day <= 21 ? 1000 : day <= 28 ? 1400 : 2000
+const fmtPts = (n: number) => Math.floor(n).toLocaleString()
 
 export default function DeFi({ toks, account, onConnect, view, symbol, leaguePick }: { toks: DeFiTok[]; account: string; onConnect: () => void; view: 'markets' | 'portfolio' | 'asset'; symbol?: string; leaguePick?: ReactNode }) {
   const [tab, setTab] = useState<'swap' | 'lp' | 'stake'>('swap')
@@ -92,14 +94,14 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
   const [poolUsd, setPoolUsd] = useState<number[]>([]); const [poolStock, setPoolStock] = useState<number[]>([])
   const [poolShares, setPoolShares] = useState<number[]>([])
   const [board, setBoard] = useState<{ addr: string; pts: number }[]>([])
-  const [streak, setStreak] = useState(0); const [nextPts, setNextPts] = useState(5)
+  const [streak, setStreak] = useState(0); const [nextPts, setNextPts] = useState(500)
   const [nextAt, setNextAt] = useState(0); const [expiresAt, setExpiresAt] = useState(0)
   const [platformFees, setPlatformFees] = useState(0); const [grantsPool, setGrantsPool] = useState(0)
   const [chainPrices, setChainPrices] = useState<number[]>([]); const [priceAt, setPriceAt] = useState<number[]>([])
   const [seasonEnd, setSeasonEnd] = useState(0); const [lpWei, setLpWei] = useState<bigint[]>([]); const [stakedWei, setStakedWei] = useState<bigint[]>([])
   const [faucetAt, setFaucetAt] = useState(0)
   const [sim, setSim] = useState<Sim>(() => {
-    try { return { ...emptySim(), ...JSON.parse(localStorage.getItem('stonk-defi-sim') || '{}') } } catch { return emptySim() }
+    try { const s = { ...emptySim(), ...JSON.parse(localStorage.getItem('stonk-defi-sim') || '{}') }; if (!s.pointsScale100) { s.points = 0; s.pointsCarry = 0 } return s } catch { return emptySim() }
   })
   const saveSim = (s: Sim) => { setSim(s); localStorage.setItem('stonk-defi-sim', JSON.stringify(s)) }
 
@@ -165,14 +167,17 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
     const now = Date.now()
     if (!s.lastAccrual) { s.lastAccrual = now; return }
     const days = (now - s.lastAccrual) / 86400000
-    let weighted = s.vault / 200
+    let weighted = s.vault * 0.5
     for (let i = 0; i < ORDER.length; i++) {
       const px = (toks.find(t => t.symbol === ORDER[i])?.nav_price || 0) || 0
-      weighted += ((s.staked[ORDER[i]] || 0) * px) / 100
+      weighted += (s.staked[ORDER[i]] || 0) * px
       const pool = s.pools[ORDER[i]]
-      if (pool && pool.shares > 0) weighted += ((pool.usd + pool.stock * px) * (s.lp[ORDER[i]] || 0) / pool.shares) / 50
+      if (pool && pool.shares > 0) weighted += ((pool.usd + pool.stock * px) * (s.lp[ORDER[i]] || 0) / pool.shares) * 2
     }
-    s.points += Math.floor(weighted * days)
+    const total = (s.pointsCarry || 0) + weighted * days
+    s.points += Math.floor(total)
+    s.pointsCarry = total - Math.floor(total)
+    s.pointsScale100 = true
     s.lastAccrual = now
   }
   function simAct(fn: (s: Sim) => string) {
@@ -444,7 +449,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
   const leaderboard = <div className="panel defiPanel">
     <div className="defiHeadRow"><h3>Points leaderboard</h3>
       <button className="btn btnGhost btnSm" onClick={exportCsv}>Export points CSV</button></div>
-    <p className="muted">Live from the Base Sepolia contract, sorted by points including pending accrual. Staked shares earn 1 point per $100 per day, LP 1 per $50, vault 1 per $200. Faucet claims and swaps earn no points.</p>
+    <p className="muted">Live from the Base Sepolia contract, sorted by points including pending accrual. One base: 1 point per $1 held per day. LP earns 2x, stake 1x, vault 0.5x. Faucet claims and swaps earn no points.</p>
     {board.length ? <div className="tblWrap"><table className="tbl">
       <thead><tr><th>Rank</th><th>Wallet</th><th className="right">Points</th></tr></thead>
       <tbody>{board.slice(0, 25).map((r, i) => <tr key={r.addr} className={account && r.addr.toLowerCase() === account.toLowerCase() ? 'myRow' : ''}>
@@ -475,7 +480,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
           <button className="btn btnAccent btnSm" disabled={busy} onClick={act.faucet}>Get paper USD</button>
         </span>
       </div> : connectStrip}
-      <p className="vaultLine">Paper USD vault. 1 point per $200 per day. <a href="#/app/portfolio">Deposit or withdraw in Portfolio</a></p>
+      <p className="vaultLine">Paper USD vault, 0.5x points.{showPos && myVault > 0 ? ` You earn ${fmtPts(myVault * 0.5)} points/day.` : ' $100 in the vault earns 50 points/day.'} <a href="#/app/portfolio">Deposit or withdraw in Portfolio</a></p>
       <input className="search defiSearch" type="search" placeholder="Search symbol or name" aria-label="Search stocks"
         value={search} onChange={e => setSearch(e.target.value)} />
       <div className="tblWrap"><table className="tbl defiTbl">
@@ -496,10 +501,10 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
               <td className="right">${navOf(i).toFixed(2)}{isStale(i) && <em className="stale"> stale</em>}
                 <small className="defiSub">{navUpdatedMs(i) ? 'updated ' + fmtTs(navUpdatedMs(i)) : 'update time unknown'}</small></td>
               <td className="right">{fmtUsd(poolVal(i))}</td>
-              <td className="right">1 / $50 / day</td>
-              <td className="right">1 / $100 / day</td>
+              <td className="right">2x</td>
+              <td className="right">1x</td>
               <td className="right">{showPos && pos > 0
-                ? <>{fmtUsd(pos)}<small className="defiSub">LP {fmtUsd(lpValue(i))} · staked {fmtUsd(stakedValue(i))}</small></>
+                ? <>{fmtUsd(pos)}<small className="defiSub">You earn {fmtPts(lpValue(i) * 2 + stakedValue(i))} points/day</small></>
                 : dash}</td>
               <td className="right"><a className="tradeLink" href={'#/app/asset/' + s} onClick={e => e.stopPropagation()}>Trade</a></td>
             </tr>
@@ -575,14 +580,16 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
           {tab === 'lp' && <div className="defiForm">
             <label>Paper USD to add<input inputMode="decimal" value={lpAmount} onChange={e => setLpAmount(e.target.value)} /></label>
             <div className="defiQuote">{sym} pool value <b>{fmtUsd(poolVal(sel))}</b>
-              <small>your LP shares {fmtNum(myLp(sel), 2)} · value {fmtUsd(lpValue(sel))} · points 1 per $50 per day</small>
+              <small>your LP shares {fmtNum(myLp(sel), 2)} · value {fmtUsd(lpValue(sel))} · You earn {fmtPts(lpValue(sel) * 2)} points/day</small>
+              <small>Add {fmtUsd(parseFloat(lpAmount) || 0)} LP and earn about {fmtPts((parseFloat(lpAmount) || 0) * 0.9975 * 2)} more points/day while held. LP earns 2 points per $1 per day.</small>
               <small>Platform takes 0.25% on add and remove. Early exit penalty: 1% before day 7, 0% at day 30, paid to the grants pool.</small></div>
             <button className="btn btnAccent btnBlock" disabled={busy || pricePaused} onClick={act.addLp}>Add liquidity{mode === 'sim' ? ' (paper)' : ''}</button>
             <button className="btn btnGhost btnBlock" disabled={busy} onClick={() => removeLpAt(sel)}>Remove all my LP</button>
           </div>}
           {tab === 'stake' && <div className="defiForm">
             <div className="defiQuote">Held <b>{fmtNum(myHeld(sel))} {sym}</b>
-              <small>staked {fmtNum(myStaked(sel))} {sym} · value {fmtUsd(stakedValue(sel))} · points 1 per $100 per day</small>
+              <small>staked {fmtNum(myStaked(sel))} {sym} · value {fmtUsd(stakedValue(sel))} · You earn {fmtPts(stakedValue(sel))} points/day</small>
+              <small>Stake earns 1 point per $1 per day. The amount below earns about {fmtPts((parseFloat(stakeAmounts[sel] || '0') || 0) * price * 0.9975)} points/day while held.</small>
               <small>Platform takes 0.25% on stake and unstake. Early exit penalty: 1% before day 7, 0% at day 30, paid to the grants pool.</small></div>
             <label>{sym} shares<input inputMode="decimal" placeholder="0.0" aria-label={'Shares of ' + sym}
               value={stakeAmounts[sel] || ''} onChange={e => setStakeAmounts({ ...stakeAmounts, [sel]: e.target.value })} /></label>
@@ -595,8 +602,8 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
   } else {
     const heldRows = ORDER.map((s, i) => ({ s, i })).filter(r => myHeld(r.i) > 0)
     const posRows = ORDER.flatMap((s, i) => [
-      ...(myLp(i) > 0 ? [{ s, i, kind: 'lp' as const, value: lpValue(i), perDay: lpValue(i) / 50 }] : []),
-      ...(myStaked(i) > 0 ? [{ s, i, kind: 'stake' as const, value: stakedValue(i), perDay: stakedValue(i) / 100 }] : []),
+      ...(myLp(i) > 0 ? [{ s, i, kind: 'lp' as const, value: lpValue(i), perDay: lpValue(i) * 2 }] : []),
+      ...(myStaked(i) > 0 ? [{ s, i, kind: 'stake' as const, value: stakedValue(i), perDay: stakedValue(i) }] : []),
     ])
     const steps = [
       ['Claim the faucet', mode === 'onchain' ? faucetAt > 0 : sim.lastFaucet > 0],
@@ -632,7 +639,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
             <td><b>{r.s}</b></td>
             <td>{r.kind === 'lp' ? 'LP' : 'Staked'}</td>
             <td className="right">{fmtUsd(r.value)}</td>
-            <td className="right">{fmtNum(r.perDay, 2)}</td>
+            <td className="right">You earn {fmtPts(r.perDay)} points/day</td>
             <td>{penaltyCell(r.i, r.kind)}</td>
             <td className="right">{r.kind === 'lp'
               ? <button className="btn btnGhost btnSm" disabled={busy} onClick={() => removeLpAt(r.i)}>Remove</button>
@@ -643,7 +650,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
       </div>
       <div className="panel defiPanel">
         <h3>Paper USD vault</h3>
-        <p className="muted">1 point per $200 per day. Platform takes 0.25% on deposit and withdraw. No lockup, and no yield in money, points only.</p>
+        <p className="muted">Vault earns 0.5x: 50 points per $100 per day.{showPos && myVault > 0 ? ` You earn ${fmtPts(myVault * 0.5)} points/day.` : ''} Deposit {fmtUsd(parseFloat(vaultAmount) || 0)} and earn about {fmtPts((parseFloat(vaultAmount) || 0) * 0.9975 * 0.5)} more points/day while held. Platform takes 0.25% on deposit and withdraw. No lockup, and no yield in money, points only.</p>
         <div className="defiForm">
           <label>Paper USD amount<input inputMode="decimal" value={vaultAmount} onChange={e => setVaultAmount(e.target.value)} /></label>
           <div className="defiQuote">In vault <b>{showPos ? fmtUsd(myVault) : dash}</b>
@@ -663,6 +670,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
         <dl className="kvList">
           <div><dt>Banked points</dt><dd>{showPos ? myPoints.toLocaleString() : dash}</dd></div>
           <div><dt>Pending points</dt><dd>{mode === 'onchain' ? (showPos ? pending.toLocaleString() : dash) : 'banked on each action'}</dd></div>
+          <div><dt>Earning now</dt><dd>{showPos ? `You earn ${fmtPts(ORDER.reduce((sum, _s, i) => sum + lpValue(i) * 2 + stakedValue(i), 0) + myVault * 0.5)} points/day` : dash}</dd></div>
           <div><dt>Platform fees collected (paper)</dt><dd>{fmtUsd(myPlatformFees)}</dd></div>
           <div><dt>Grants pool from exit penalties (paper)</dt><dd>{fmtUsd(myGrantsPool)}</dd></div>
         </dl>
@@ -675,7 +683,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
           {' '}Miss the 36 hour window and the streak resets to day 1. Banked points stay yours.</p>
         {showPos && myUsd < CHECKIN_FEE && <p className="defiNote">You need $0.01 paper USD for the check-in fee. Claim the faucet first.</p>}
         <button className="btn btnSm" disabled={busy} onClick={act.checkIn}>Check in</button>
-        <p className="defiSub">Status: contract v3 on Base Sepolia · season ends {seasonEnd ? new Date(seasonEnd).toLocaleDateString(undefined, { dateStyle: 'medium' }) : 'loading'} · {board.length} wallets on the leaderboard.
+        <p className="defiSub">Status: contract on Base Sepolia · season ends {seasonEnd ? new Date(seasonEnd).toLocaleDateString(undefined, { dateStyle: 'medium' }) : 'loading'} · {board.length} wallets on the leaderboard.
           {' '}<a href="#/docs/points">Points season rules</a> · <a href="#/docs/feedback">Feedback or idea</a> · <a href="#/docs/ideas">Community ideas</a></p>
       </div>
       <div className="panel defiPanel">

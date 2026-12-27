@@ -7,7 +7,7 @@ pragma solidity ^0.8.24;
 /// stake, vault and points. No real money, no securities, no presale.
 /// Points rank activity only; they do not promise a token or money.
 contract StonkDeFi {
-    uint256 public constant VERSION = 3;
+    uint256 public constant VERSION = 4;
     uint256 public immutable seasonStart;
     uint256 public constant SEASON_LENGTH = 30 days;
     uint256 public constant MAX_PRICE_AGE = 7 days; // swap/LP/stake revert beyond this
@@ -48,6 +48,9 @@ contract StonkDeFi {
     mapping(address => mapping(uint8 => uint256)) public stakeSince;
     mapping(address => mapping(uint8 => uint256)) public lpSince;
     mapping(address => uint256) public lastAccrual;
+    // Fractional points carry, numerator remainder over the accrual
+    // denominator, so small positions never lose accrual to rounding.
+    mapping(address => uint256) public accrualCarry;
     // USD value tracked at entry, used only for points accrual rates.
     mapping(address => uint256) public stakeValueUsd;
     mapping(address => uint256) public lpValueUsd;
@@ -132,10 +135,15 @@ contract StonkDeFi {
         if (!isUser[u]) { isUser[u] = true; users.push(u); lastAccrual[u] = block.timestamp; }
     }
 
-    /// Points rates per day: stake 1 pt / $100, LP 1 pt / $50, vault 1 pt / $200.
-    function pendingPoints(address u) public view returns (uint256) {
+    /// Points base: 1 point per $1 held per day. LP earns 2x base
+    /// (2 points per $1 per day), stake 1x, vault 0.5x. Accrual keeps a
+    /// fractional carry, so a $10 vault or a $99 stake earns its share
+    /// and no fraction is lost when an action banks points.
+    uint256 internal constant ACCRUAL_DENOM = 2 ether * 1 days;
+
+    function _accrualNumerator(address u) internal view returns (uint256) {
+        if (lastAccrual[u] == 0) return accrualCarry[u];
         uint256 elapsed = block.timestamp - lastAccrual[u];
-        if (elapsed == 0 || lastAccrual[u] == 0) return 0;
         uint256 stakeVal; uint256 lpVal;
         for (uint8 i = 0; i < STOCK_COUNT; i++) {
             stakeVal += staked[u][i] * prices[i] / 1 ether;
@@ -144,14 +152,22 @@ contract StonkDeFi {
                 lpVal += poolVal * lpShares[u][i] / pools[i].totalShares;
             }
         }
-        uint256 weighted = stakeVal / 100 + lpVal / 50 + vaultBalance[u] / 200;
-        return weighted * elapsed / (1 ether * 1 days);
+        // weighted x2 to keep vault 0.5x exact: LP 4, stake 2, vault 1,
+        // over ACCRUAL_DENOM = 2 ether * 1 day.
+        uint256 weighted = lpVal * 4 + stakeVal * 2 + vaultBalance[u];
+        return accrualCarry[u] + weighted * elapsed;
+    }
+
+    function pendingPoints(address u) public view returns (uint256) {
+        return _accrualNumerator(u) / ACCRUAL_DENOM;
     }
 
     function _accrue(address u) internal {
         _register(u);
-        uint256 p = pendingPoints(u);
+        uint256 num = _accrualNumerator(u);
+        uint256 p = num / ACCRUAL_DENOM;
         if (p > 0) points[u] += p;
+        accrualCarry[u] = num % ACCRUAL_DENOM;
         lastAccrual[u] = block.timestamp;
     }
 
@@ -225,13 +241,14 @@ contract StonkDeFi {
         emit FaucetClaimed(msg.sender, FAUCET_AMOUNT);
     }
 
-    /// Streak tier: days 1-7 = 5, 8-14 = 7, 15-21 = 10, 22-28 = 14, 29+ = 20 cap.
+    /// Streak tier: days 1-7 = 500, 8-14 = 700, 15-21 = 1000,
+    /// 22-28 = 1400, 29+ = 2000 cap.
     function pointsForStreakDay(uint256 day) public pure returns (uint256) {
-        if (day <= 7) return 5;
-        if (day <= 14) return 7;
-        if (day <= 21) return 10;
-        if (day <= 28) return 14;
-        return 20;
+        if (day <= 7) return 500;
+        if (day <= 14) return 700;
+        if (day <= 21) return 1000;
+        if (day <= 28) return 1400;
+        return 2000;
     }
 
     /// Paid daily check-in. Fee is $0.01 paper USD on testnet, paid to the

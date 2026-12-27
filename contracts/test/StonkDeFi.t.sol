@@ -63,14 +63,14 @@ contract StonkDeFiTest {
     function testCheckInDaily() public {
         vm.prank(alice); defi.claimFaucet(); // 0 pts, 10,000 paper USD
         vm.prank(alice); defi.checkIn(); // streak day 1 = 5 pts, fee $0.01
-        assertEq(defi.points(alice), 5, "day1 streak points");
+        assertEq(defi.points(alice), 500, "day1 streak points");
         assertEq(defi.streakDays(alice), 1, "streak day 1");
         assertEq(defi.paperUsd(alice), 10_000 ether - 0.01 ether, "fee deducted");
         assertEq(defi.platformFees(), 0.01 ether, "fee to platform");
         vm.prank(alice); vm.expectRevert(); defi.checkIn(); // double within 20h
         vm.warp(block.timestamp + 24 hours);
         vm.prank(alice); defi.checkIn(); // day 2 = 5 pts
-        assertEq(defi.points(alice), 10, "day2 streak points");
+        assertEq(defi.points(alice), 1000, "day2 streak points");
         assertEq(defi.platformFees(), 0.02 ether, "platform fees accumulate");
     }
 
@@ -82,31 +82,31 @@ contract StonkDeFiTest {
     function testStreakTiers() public {
         vm.prank(alice); defi.claimFaucet();
         // pure tier table
-        assertEq(defi.pointsForStreakDay(1), 5, "tier d1");
-        assertEq(defi.pointsForStreakDay(7), 5, "tier d7");
-        assertEq(defi.pointsForStreakDay(8), 7, "tier d8");
-        assertEq(defi.pointsForStreakDay(14), 7, "tier d14");
-        assertEq(defi.pointsForStreakDay(15), 10, "tier d15");
-        assertEq(defi.pointsForStreakDay(21), 10, "tier d21");
-        assertEq(defi.pointsForStreakDay(22), 14, "tier d22");
-        assertEq(defi.pointsForStreakDay(28), 14, "tier d28");
-        assertEq(defi.pointsForStreakDay(29), 20, "tier d29 cap");
-        assertEq(defi.pointsForStreakDay(90), 20, "tier cap holds");
-        // walk 29 days: 7*5 + 7*7 + 7*10 + 7*14 + 20 = 272
+        assertEq(defi.pointsForStreakDay(1), 500, "tier d1");
+        assertEq(defi.pointsForStreakDay(7), 500, "tier d7");
+        assertEq(defi.pointsForStreakDay(8), 700, "tier d8");
+        assertEq(defi.pointsForStreakDay(14), 700, "tier d14");
+        assertEq(defi.pointsForStreakDay(15), 1000, "tier d15");
+        assertEq(defi.pointsForStreakDay(21), 1000, "tier d21");
+        assertEq(defi.pointsForStreakDay(22), 1400, "tier d22");
+        assertEq(defi.pointsForStreakDay(28), 1400, "tier d28");
+        assertEq(defi.pointsForStreakDay(29), 2000, "tier d29 cap");
+        assertEq(defi.pointsForStreakDay(90), 2000, "tier cap holds");
+        // walk 29 days: 7*500 + 7*700 + 7*1000 + 7*1400 + 2000 = 27200
         _checkInDays(alice, 29);
         assertEq(defi.streakDays(alice), 29, "streak 29");
-        assertEq(defi.points(alice), 272, "streak points total");
+        assertEq(defi.points(alice), 27200, "streak points total");
         assertEq(defi.platformFees(), 0.29 ether, "29 fees to platform");
     }
 
     function testStreakResetAfterWindowKeepsPoints() public {
         vm.prank(alice); defi.claimFaucet();
-        _checkInDays(alice, 8); // streak 8, points 7*5 + 7 = 42
-        assertEq(defi.points(alice), 42, "points before reset");
+        _checkInDays(alice, 8); // streak 8, points 7*500 + 700 = 4200
+        assertEq(defi.points(alice), 4200, "points before reset");
         vm.warp(block.timestamp + 36 hours + 1); // last check-in was 24h before warp end... exceed window
         vm.prank(alice); defi.checkIn();
         assertEq(defi.streakDays(alice), 1, "streak reset to day 1");
-        assertEq(defi.points(alice), 42 + 5, "old points kept, day1 tier again");
+        assertEq(defi.points(alice), 4200 + 500, "old points kept, day1 tier again");
     }
 
     function testStreakSurvivesWithin36h() public {
@@ -181,11 +181,11 @@ contract StonkDeFiTest {
         assertEq(defi.stockBalance(alice, 2), 0, "moved to stake");
         uint256 before = defi.points(alice);
         vm.warp(block.timestamp + 10 days);
-        // ~$997 staked, 1pt/$100/day => ~9.97/day => ~99 in 10 days
+        // ~$995 staked value, 1 point per $1 per day => ~9945 in 10 days
         uint256 pending = defi.pendingPoints(alice);
-        assertGt(pending, 90, "stake pending points");
+        assertEq(pending, 9945, "stake pending points x100 scale");
         vm.prank(alice); defi.claimPoints();
-        assertGt(defi.points(alice), before + 90, "stake points claimed");
+        assertGt(defi.points(alice), before + 9000, "stake points claimed");
         vm.prank(alice); defi.unstakeStock(2, 9.945075 ether);
         assertGt(defi.stockBalance(alice, 2), 9.8 ether, "unstaked back net fees");
         assertGt(defi.grantsPool(), 0, "day-10 penalty to grants");
@@ -197,19 +197,19 @@ contract StonkDeFiTest {
         assertEq(defi.vaultBalance(alice), 3990 ether, "vault bal net 0.25%");
         assertEq(defi.paperUsd(alice), 6_000 ether, "usd after deposit");
         vm.warp(block.timestamp + 10 days);
-        // $4000 vault, 1pt/$200/day = 20/day = 200 in 10 days
-        assertEq(defi.pendingPoints(alice), 199, "vault pending");
+        // $3990 vault net, 0.5 point per $1 per day = 1995/day, 19950 in 10 days
+        assertEq(defi.pendingPoints(alice), 19950, "vault pending x100 scale");
         vm.prank(alice); defi.vaultWithdraw(3990 ether);
         assertEq(defi.paperUsd(alice), 9980.025 ether, "usd back net both 0.25% fees");
-        assertEq(defi.points(alice), 199, "vault points banked on withdraw");
+        assertEq(defi.points(alice), 19950, "vault points banked on withdraw");
     }
 
     function testLpPointsAccrual() public {
         vm.prank(alice); defi.claimFaucet();
         vm.prank(alice); defi.addLiquidity(3, 1000 ether);
         vm.warp(block.timestamp + 5 days);
-        // LP $1000, 1pt/$50/day = 20/day = 100 in 5 days
-        assertEq(defi.pendingPoints(alice), 99, "lp pending on net pool value");
+        // LP $997.5 net, 2 points per $1 per day = 1995/day, 9975 in 5 days
+        assertEq(defi.pendingPoints(alice), 9975, "lp pending x100 scale");
     }
 
     function testLeaderboardAndUsers() public {
@@ -220,7 +220,7 @@ contract StonkDeFiTest {
         (address[] memory addrs, uint256[] memory pts) = defi.leaderboard();
         assertEq(addrs.length, 2, "board size");
         assertEq(pts[0], 0, "alice pts");
-        assertEq(pts[1], 5, "bob pts streak day1 only");
+        assertEq(pts[1], 500, "bob pts streak day1 only");
     }
 
     function testOwnerSetPrice() public {
@@ -319,8 +319,8 @@ contract StonkDeFiTest {
         vm.prank(bob); defi.addLiquidity(1, 1000 ether);
         vm.warp(block.timestamp + 30 days);
         uint256 heldPts = defi.pendingPoints(bob);
-        assertGt(heldPts, 500, "held LP accrues real points");
-        assertGt(heldPts, farmPts + 500, "held beats churn by far");
+        assertGt(heldPts, 50000, "held LP accrues real points");
+        assertGt(heldPts, farmPts + 50000, "held beats churn by far");
     }
 
     function testDustOldPositionCannotAgePenalty() public {
@@ -372,5 +372,50 @@ contract StonkDeFiTest {
     function testBadStockReverts() public {
         vm.prank(alice); defi.claimFaucet();
         vm.prank(alice); vm.expectRevert(); defi.swapBuy(13, 100 ether, 0, block.timestamp + 1 days);
+    }
+
+    function testNewScaleExamples() public {
+        // LP $1,000 in, $997.50 pooled after platform fee, 2 pts/$1/day
+        vm.prank(alice); defi.claimFaucet();
+        vm.prank(alice); defi.addLiquidity(0, 1000 ether);
+        vm.warp(block.timestamp + 1 days);
+        assertEq(defi.pendingPoints(alice), 1995, "LP 1000 earns about 2000/day");
+        // vault $100 in, $99.75 parked, 0.5 pt/$1/day = 49.875/day
+        vm.prank(bob); defi.claimFaucet();
+        vm.prank(bob); defi.vaultDeposit(100 ether);
+        vm.warp(block.timestamp + 1 days);
+        assertEq(defi.pendingPoints(bob), 49, "vault 100 earns about 50/day");
+        // stake about $1,000 of shares, 1 pt/$1/day
+        address carol = address(0xCA401);
+        vm.prank(carol); defi.claimFaucet();
+        _refreshPrices();
+        vm.prank(carol); defi.swapBuy(1, 1000 ether, 0, block.timestamp + 1 days);
+        vm.prank(carol); defi.stakeStock(1, 9.97 ether);
+        vm.warp(block.timestamp + 1 days);
+        assertEq(defi.pendingPoints(carol), 994, "stake 1000 earns about 1000/day");
+    }
+
+    function testSmallPositionsEarnAndFractionCarries() public {
+        // $10 vault: $9.975 parked, 4.9875 points/day, never zero
+        vm.prank(alice); defi.claimFaucet();
+        vm.prank(alice); defi.vaultDeposit(10 ether);
+        vm.warp(block.timestamp + 1 days);
+        assertEq(defi.pendingPoints(alice), 4, "small vault earns from day one");
+        // claim every day for 9 more days: fractions must carry, total
+        // floor(4.9875 * 10) = 49, not 4 * 10 = 40
+        for (uint256 i = 0; i < 10; i++) {
+            vm.prank(alice); defi.claimPoints();
+            vm.warp(block.timestamp + 1 days);
+        }
+        vm.prank(alice); defi.claimPoints();
+        assertEq(defi.points(alice), 54, "fractional accrual carries across claims");
+        // $99 stake earns about 98 points/day, not zero
+        vm.prank(bob); defi.claimFaucet();
+        _refreshPrices();
+        vm.prank(bob); defi.swapBuy(0, 99.3 ether, 0, block.timestamp + 1 days);
+        uint256 sh = defi.stockBalance(bob, 0);
+        vm.prank(bob); defi.stakeStock(0, sh);
+        vm.warp(block.timestamp + 1 days);
+        assertGt(defi.pendingPoints(bob), 90, "99 dollar stake earns points");
     }
 }

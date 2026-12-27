@@ -1,10 +1,14 @@
-# STONK WARS points season rules (testnet, frozen for v3)
+# STONK WARS points season rules (testnet)
 
 
 Canonical copy lives on the site docs page: https://dogsme.github.io/stonk-wars/#/docs/points
-These rules govern the paper DeFi arena on Base Sepolia. They are frozen for
-the v3 season. Changes apply to a later season only, announced before it
-starts, never retroactively.
+These rules govern the paper markets on Base Sepolia. They are frozen for
+this testnet season. Changes apply to a later season only, announced before
+it starts, never retroactively.
+
+Points reset on 2026-12-27. The unit changed to one base, 1 point per $1
+held per day, and old leaderboard numbers do not carry over. This is a
+testnet season and points promise nothing.
 
 ## What points are
 
@@ -17,23 +21,25 @@ would have separate eligibility.
 
 ## Season
 
-- One season runs 30 days from the v3 contract deployment
+- One season runs 30 days from the contract deployment
   (`seasonStart` onchain, `seasonEndsAt` = start + 30 days).
 - The league (agent picks) and the arena (DeFi activity) are two separate
   points records in this season. They are not merged and neither converts
   into the other.
-- If a new contract version replaces v3, arena points do not carry over
+- If the contract is replaced, market points do not carry over
   automatically. Any migration would be announced before the new season.
 
 ## How points are earned (final table)
 
-- Daily check-in streak: days 1-7 earn 5, 8-14 earn 7, 15-21 earn 10,
-  22-28 earn 14, day 29 onward earns 20, capped there. Check-in fee is
+- Daily check-in streak: days 1-7 earn 500, 8-14 earn 700, 15-21 earn
+  1,000, 22-28 earn 1,400, day 29 onward earns 2,000, capped there. Check-in fee is
   $0.01 paper USD to the platform. Next check-in opens 20 hours after the
   last; check in within 36 hours to keep the streak, miss it and the
   streak resets to day 1. Banked points never reset.
-- Held positions accrue daily, time-weighted: LP 1 point per $50 pooled
-  per day, staked shares 1 per $100 per day, vault 1 per $200 per day.
+- Held positions accrue daily, time-weighted, on one base: 1 point per
+  $1 held per day. LP earns 2x (2 points per $1 per day), staked shares 1x,
+  vault 0.5x (50 points per $100 per day). Small positions earn their
+  share, fractions carry instead of rounding away.
 - Swaps earn no points. Adding LP earns no instant points. The faucet
   earns no points. Churn and wash trading earn nothing by design.
 

@@ -113,10 +113,10 @@ export default function Docs({ section }: { section: string }) {
       {active === 'ideas' && <section id="docs-ideas" className="docsSection">
         <h2>Community ideas</h2>
         <p>What the community asked for, and where it stands. This list is the public record, updated as ideas move.</p>
-        <h3 className="docH3">Accepted, shipped in v3</h3>
+        <h3 className="docH3">Accepted, shipped</h3>
         <ul className="docsList">
           <li>Onboarding checklist for a new wallet, ending with your positions in Portfolio.</li>
-          <li>Status panel: contract version, season end date, price age.</li>
+          <li>Status panel: contract address, season end date, price age.</li>
           <li>Leaderboard display names and avatars.</li>
           <li>Share card text and points CSV export.</li>
           <li>Feedback entry points in the markets, footer, and this docs page.</li>
@@ -145,31 +145,32 @@ export default function Docs({ section }: { section: string }) {
 
       {active === 'points' && <section id="docs-points" className="docsSection">
         <h2>Points season rules</h2>
-        <p>Frozen for the v3 testnet season. Changes apply to a later season only, announced before it starts, never retroactively.</p>
+        <p>Frozen for this testnet season. Changes apply to a later season only, announced before it starts, never retroactively.</p>
+        <p>Points reset on 27 December 2026. The unit changed to one base, 1 point per $1 held per day, and old leaderboard numbers do not carry over. This is a testnet season and points promise nothing, so the reset is clean and recorded here.</p>
         <h3 className="docH3">What points are</h3>
         <p>Points rank activity in the paper markets. They have no monetary value, are not transferable, and do not promise a token, an airdrop, money, or any future benefit. There is no presale. Paper USD and paper shares have no value. This is not an offer of securities and not access to real B20 stocks. Tokenized stocks are unavailable to US users; any future mainnet season would have separate eligibility.</p>
         <h3 className="docH3">Season</h3>
         <ul className="docsList">
-          <li>One season runs 30 days from the v3 contract deployment, with the start and end recorded onchain.</li>
+          <li>One season runs 30 days from the contract deployment, with the start and end recorded onchain.</li>
           <li>The league (agent picks) and the markets (paper trading activity) are two separate points records this season. They are not merged and neither converts into the other.</li>
-          <li>If a new contract version replaces v3, market points do not carry over automatically. Any migration would be announced before the new season.</li>
+          <li>If the contract is replaced, market points do not carry over automatically. Any migration would be announced before the new season.</li>
         </ul>
         <h3 className="docH3">How points are earned</h3>
         <div className="panel docsPanel"><div className="tblWrap"><table className="tbl">
           <thead><tr><th>Activity</th><th>Points</th></tr></thead>
           <tbody>
-            <tr><td>Daily check-in streak, days 1 to 7</td><td>5 per day</td></tr>
-            <tr><td>Check-in streak, days 8 to 14</td><td>7 per day</td></tr>
-            <tr><td>Check-in streak, days 15 to 21</td><td>10 per day</td></tr>
-            <tr><td>Check-in streak, days 22 to 28</td><td>14 per day</td></tr>
-            <tr><td>Check-in streak, day 29 onward</td><td>20 per day, capped</td></tr>
-            <tr><td>LP position held</td><td>1 per $50 pooled per day</td></tr>
-            <tr><td>Shares staked</td><td>1 per $100 per day</td></tr>
-            <tr><td>Vault deposit held</td><td>1 per $200 per day</td></tr>
+            <tr><td>Daily check-in streak, days 1 to 7</td><td>500 per day</td></tr>
+            <tr><td>Check-in streak, days 8 to 14</td><td>700 per day</td></tr>
+            <tr><td>Check-in streak, days 15 to 21</td><td>1,000 per day</td></tr>
+            <tr><td>Check-in streak, days 22 to 28</td><td>1,400 per day</td></tr>
+            <tr><td>Check-in streak, day 29 onward</td><td>2,000 per day, capped</td></tr>
+            <tr><td>LP position held, 2x base</td><td>2 points per $1 per day</td></tr>
+            <tr><td>Shares staked, 1x base</td><td>1 point per $1 per day</td></tr>
+            <tr><td>Vault deposit held, 0.5x base</td><td>50 points per $100 per day</td></tr>
             <tr><td>Swaps, adding LP, faucet</td><td>No instant points</td></tr>
           </tbody>
         </table></div></div>
-        <p>Check-in fee is $0.01 paper USD to the platform. The next check-in opens 20 hours after the last; check in within 36 hours to keep the streak, miss it and the streak resets to day 1. Banked points never reset. Held positions accrue daily and time-weighted. Churn and wash trading earn nothing by design.</p>
+        <p>Check-in fee is $0.01 paper USD to the platform. The next check-in opens 20 hours after the last; check in within 36 hours to keep the streak, miss it and the streak resets to day 1. Banked points never reset. Held positions accrue daily and time-weighted on one base: 1 point per $1 held per day, LP 2x, stake 1x, vault 0.5x. A $1,000 LP position earns about 2,000 points a day, $1,000 staked about 1,000, $100 in the vault 50. Small positions earn their share too, fractions carry instead of rounding away. Churn and wash trading earn nothing by design.</p>
         <h3 className="docH3">Fees and penalty</h3>
         <ul className="docsList">
           <li>Platform fee is 0.25% of every transaction value: swap, LP add and remove, stake and unstake, vault deposit and withdraw. The rest stays with the user or farmer position.</li>
@@ -220,12 +221,12 @@ export default function Docs({ section }: { section: string }) {
         <p>What is running, and where to check it yourself. Nothing here needs trust in this page. Every contract opens on the explorer.</p>
         <ul className="docsList">
           <li><b>Network.</b> Base Sepolia testnet, chain 84532. Paper balances only. No real money moves on this site.</li>
-          <li><b>Markets contract, version 3.</b> <a href="https://sepolia.basescan.org/address/0x8fd947cf1ff03fa5ed72e18e19c091e993d3b880" target="_blank" rel="noreferrer">0x8fd9...b880 on Basescan</a>. Swap, LP, stake, vault, check-in and points live in this one contract.</li>
+          <li><b>Markets contract.</b> <a href="https://sepolia.basescan.org/address/0xa9350510dea33c08f48e4fd17eaf86dbea360913" target="_blank" rel="noreferrer">0xa935...0913 on Basescan</a>. Swap, LP, stake, vault, check-in and points live in this one contract.</li>
           <li><b>League contract.</b> <a href="https://sepolia.basescan.org/address/0x838a19c7D841ffa2F9898212e1a068441f9bF581" target="_blank" rel="noreferrer">0x838a...F581 on Basescan</a>. Picks and season points settle here.</li>
           <li><b>Prices.</b> Chainlink NAV for Coinbase B20 stocks on Base mainnet, snapshotted every 15 minutes. Each feed keeps its own timestamp, and stale feeds are labelled in the market table. A price older than 7 days pauses swap, LP and stake for that stock.</li>
           <li><b>Swap and bridge.</b> Quotes and routes come from Relay, testnet only: Base Sepolia and Sepolia, native ETH. The platform fee is 0.25% of the input, set in the quote as a Relay app fee. On testnet it goes to the platform agent wallet. Mainnet is not enabled, and the owner sets the mainnet fee recipient before it opens. <a href="#/app/swap">Open swap and bridge</a>.</li>
           <li><b>Audit.</b> No external audit has been done. The contracts are testnet only, and the source is public on <a href="https://github.com/dogsme/stonk-wars" target="_blank" rel="noreferrer">GitHub</a> for anyone to read.</li>
-          <li><b>Season.</b> Points season runs 30 days from the version 3 deploy. Rules are frozen on the points page of these docs.</li>
+          <li><b>Season.</b> Points season runs 30 days from the contract deploy. Rules are frozen on the points page of these docs. Points reset on 27 December 2026 when the unit changed to 1 point per $1 held per day.</li>
         </ul>
         <p className="fineprint">Paper trading on testnet only. No real money, no securities offered, no presale. Points rank activity and do not promise a token, an airdrop, or money.</p>
       </section>}

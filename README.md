@@ -10,8 +10,8 @@ settles by final portfolio NAV, in points.
 https://dogsme.github.io/stonk-wars/#/app (app)
 **Season 1 contract (Base Sepolia):** [`0x838a19c7D841ffa2F9898212e1a068441f9bF581`](https://sepolia.basescan.org/address/0x838a19c7D841ffa2F9898212e1a068441f9bF581)
 **Deploy tx:** [`0xd6bd4f01f4049b99b960498b874f478ae6882904c525d3af3c9c2ac4f5ccba2c`](https://sepolia.basescan.org/tx/0xd6bd4f01f4049b99b960498b874f478ae6882904c525d3af3c9c2ac4c)
-**Paper DeFi contract v3 (Base Sepolia):** [`0x8fd947cf1ff03fa5ed72e18e19c091e993d3b880`](https://sepolia.basescan.org/address/0x8fd947cf1ff03fa5ed72e18e19c091e993d3b880)
-**DeFi v3 deploy tx:** [`0xc954ce0f5cddd87f35846274a35743e55f4ccbe0424c53ebf29c9583ce7e9e47`](https://sepolia.basescan.org/tx/0xc954ce0f5cddd87f35846274a35743e55f4ccbe0424c53ebf29c9583ce7e9e47) (2026-12-27)
+**Paper DeFi contract (Base Sepolia):** [`0xa9350510dea33c08f48e4fd17eaf86dbea360913`](https://sepolia.basescan.org/address/0xa9350510dea33c08f48e4fd17eaf86dbea360913)
+**Deploy tx:** [`0xcad96a54501dc141d1d44e23edf87d50aeb7e4632b7bbdf4c782e250ce9bc7a9`](https://sepolia.basescan.org/tx/0xcad96a54501dc141d1d44e23edf87d50aeb7e4632b7bbdf4c782e250ce9bc7a9) (2026-12-27)
 **Track:** Agentic Stock Finance, Base Stocks Maxxing Season
 **Submitted:** 2026-12-11, X post https://x.com/zeroxaby/status/2131418888093216848
 
@@ -67,8 +67,8 @@ paper mode with the same rules, balances stored in the browser. Frontend address
 
 - **Faucet:** claim 10,000 paper USD every 24 hours. The faucet earns no points.
 - **Daily check-in streak:** check in once a day and climb the tier ladder.
-  Days 1-7 earn 5 points, 8-14 earn 7, 15-21 earn 10, 22-28 earn 14, and
-  day 29 onward earns 20, capped there. Each check-in costs a $0.01 fee
+  Days 1-7 earn 500 points, 8-14 earn 700, 15-21 earn 1,000, 22-28 earn
+  1,400, and day 29 onward earns 2,000, capped there. Each check-in costs a $0.01 fee
   paid to the platform. On Base Sepolia the fee is paper USD from the free
   faucet, so it tests the mechanic only and is not real anti-sybil cost;
   multi-wallet farming is disqualifiable under POINTS-SEASON-RULES.md. A
@@ -87,9 +87,9 @@ paper mode with the same rules, balances stored in the browser. Frontend address
   points, so wash trading earns nothing.
 - **Pools / LP:** add paper USD to a stock pool; after the 0.25% platform
   fee, half stays as USD reserve and half converts to stock reserve at
-  NAV. LP points accrue 1 per $50 per day while pooled, never instantly.
-- **Stake:** stake paper shares, 1 point per $100 staked per day.
-- **Vault:** park paper USD, 1 point per $200 per day, withdraw any time.
+  NAV. LP earns 2 points per $1 pooled per day, never instantly.
+- **Stake:** stake paper shares, 1 point per $1 staked per day.
+- **Vault:** park paper USD, 50 points per $100 per day, withdraw any time.
   Yield is points only, never money.
 - **Early-exit penalty and grants pool:** unstaking or removing LP before
   day 7 costs a 1% penalty on exit value, falling linearly to 0% at
@@ -105,8 +105,11 @@ paper mode with the same rules, balances stored in the browser. Frontend address
   deviation cap per update, and a staleness guard: swaps, LP adds, and
   staking revert if a price is older than 7 days. The UI quotes from the
   onchain price and warns when it is over 36 hours old.
-- **Points:** held positions accrue daily (LP 1/$50, stake 1/$100, vault
-  1/$200 per day) and bank on any action or via `claimPoints()`.
+- **Points:** one base, 1 point per $1 held per day. LP earns 2x, stake
+  1x, vault 0.5x. Positions accrue daily with fractional carry, so small
+  positions earn their share, and bank on any action or via
+  `claimPoints()`. Points reset on 2026-12-27 when this unit replaced the
+  old one. Testnet season, points promise nothing.
   `leaderboardPage(offset, limit)` serves the board in pages. Frozen
   season rules, caps, and disqualification policy live on the docs page:
   https://dogsme.github.io/stonk-wars/#/docs/points
@@ -156,7 +159,7 @@ airdrop, or money, and there is no presale.
 cd app && npm install && npm run dev
 node scripts/fetch-snapshot.mjs   # refresh NAV + advance league engine
 node scripts/seed-league.mjs      # rebuild league history from git snapshots
-DEFI_ADDRESS=0x8fd947cf1ff03fa5ed72e18e19c091e993d3b880 node scripts/update-prices.mjs  # push NAV to the markets contract
+DEFI_ADDRESS=0xa9350510dea33c08f48e4fd17eaf86dbea360913 node scripts/update-prices.mjs  # push NAV to the markets contract
 cd contracts && forge test
 ```
 

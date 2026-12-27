@@ -26,7 +26,7 @@ testnet prove the mechanic; they are not money and promise nothing.
 
 ## Status
 
-- Accepted into v3: onboarding checklist, status panel, leaderboard
+- Accepted and shipped: onboarding checklist, status panel, leaderboard
   display names, share card, CSV export, feedback buttons.
 - Backlog, ordered: weekly prediction lap, Indonesian language toggle,
   user-created agents, copy-trade paper agent, cross-chain season cup.
