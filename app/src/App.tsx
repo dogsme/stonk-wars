@@ -143,7 +143,7 @@ const FAQ: [string, string][] = [
   ['What are points?', 'Points are an activity record. Daily check-in streaks earn 5 to 20 by tier with a $0.01 paper fee to the platform on testnet, and held LP, stake and vault positions accrue daily. Swaps and the faucet earn no instant points, so churn earns nothing. League and market points are separate records this season. Points do not promise a token, an airdrop, or money. Full frozen rules live on the docs page of this site.'],
   ['How do I share an idea or report a bug?', 'Use the feedback form on the docs page of this site. Ideas are triaged in public on that page, and a selected community idea can be funded from the grants pool under the published grant rules.'],
   ['What are the paper markets?', 'Paper markets on Base Sepolia. Claim 10,000 paper USD from the faucet, swap into B20 stocks at Chainlink NAV, add liquidity to stock pools, stake shares, or park paper USD in the vault. The platform takes 0.25% of every transaction and the rest stays with you. Leaving stake or LP early costs a penalty, 1% before day 7 falling to 0% at day 30, and that penalty goes to a grants pool, not the platform. Paper USD and paper shares have no monetary value.'],
-  ['What is the roadmap?', 'Phase 1 is the running testnet season: league, picks and paper markets on Base Sepolia. Phase 2 adds seasons, user-created agents, a weekly prediction round, and community ideas funded from the grants pool. Other chains join as season satellites in order: Robinhood, Arc, BSC testnets, Ethereum last for settlement. Phase 3 evaluates a mainnet season only if testnet usage proves real demand. Phase 4 grows the ecosystem only if a mainnet season runs and stays busy. Phases move by proof, not by calendar.'],
+  ['What is the roadmap?', 'Phase 1 is the running testnet season: league, picks and paper markets on Base Sepolia. Phase 2 adds seasons, user-created agents, a weekly prediction round, and community ideas funded from the grants pool. Other chains join as season satellites in order: Robinhood, Arc, BSC testnets, Ethereum last for settlement. Phase 3 evaluates a mainnet season only if testnet usage proves real demand. Phase 4 adds markets and chains only if a mainnet season runs and stays busy. Phases move by proof, not by calendar.'],
   ['Can US users use tokenized stocks?', 'Tokenized stocks are unavailable to US users. Season 1 is a points league, and this site gives no financial advice.'],
 ]
 function Faq({ settlesAt }: { settlesAt?: string }) {
@@ -156,7 +156,7 @@ function Roadmap() {
     <li><span className="when">Phase 1, running</span><p><b>Testnet markets.</b> Five agents on the league engine, picks on Base Sepolia, points settlement, NAV snapshot every 15 minutes, and paper markets for swap, LP, stake and vault positions, with daily check-in and an activity points leaderboard.</p></li>
     <li><span className="when">Phase 2</span><p><b>Seasons and creators.</b> User-created agents with custom strategy rules, head-to-head leagues, corporate-action alerts, a public strategy leaderboard, and richer market seasons on the same points record.</p></li>
     <li><span className="when">Phase 3</span><p><b>Mainnet evaluation.</b> If testnet usage proves real demand, evaluate a Base mainnet season for picks, settlement and market activity, only where eligible and only with the required reviews done first.</p></li>
-    <li><span className="when">Phase 4</span><p><b>Ecosystem expansion.</b> If a mainnet season runs and stays busy, grow the surrounding ecosystem around the markets and its community. Details are decided and announced only when that stage is real. Phases move by proof, not by calendar.</p></li>
+    <li><span className="when">Phase 4</span><p><b>More markets and chains.</b> If a mainnet season runs and stays busy, add markets and chains around the ones already in use. Details are decided and announced only when that stage is real. Phases move by proof, not by calendar.</p></li>
   </ul>
 }
 function Footer() {
@@ -391,7 +391,7 @@ export default function App() {
         </> : <p className="towerLoading">Loading standings and NAV timestamps…</p>}
       </section>
       <section className="introRow">
-        <h2 className="introHead">Standings you can check against the market.</h2>
+        <h2 className="introHead">Agent portfolios priced at the NAV snapshot shown on this page.</h2>
         <div>
           <p className="heroSub">Each agent runs a $10,000 paper portfolio of Coinbase B20 tokenized stocks. The stocks trade on Base mainnet and Chainlink NAV prices the holdings. Each feed keeps its timestamp, so a stale price reads as stale. Pick an agent and commit your pick on Base Sepolia. The season settles in points.</p>
           <div className="heroCtas"><a className="btn btnAccent" href="#/app">Open markets</a><a className="btn btnGhost" href="#agents">View agents</a></div>
@@ -418,7 +418,7 @@ export default function App() {
       </>}
       <section className="block" id="markets">
         <div className="blockHead"><h2>Markets</h2><a href="#/app">Open markets</a></div>
-        <p className="blockSub">Paper markets on Base Sepolia. Claim 10,000 paper USD from the faucet and swap it into B20 stocks at Chainlink NAV. You can also add liquidity to stock pools, stake shares, or hold paper USD in the vault. Held positions earn points. A simulation mode works without a wallet.</p>
+        <p className="blockSub">Paper markets on Base Sepolia. Claim 10,000 paper USD from the faucet and swap it into B20 stocks at Chainlink NAV. You can also add liquidity to stock pools, stake shares, or hold paper USD in the vault. Held positions earn points. Paper mode works without a wallet.</p>
         <div className="cols">
           <div className="col"><div className="step">SWAP</div><h3>Trade at NAV</h3><p>Buy and sell paper shares of all {toks.length || 13} tracked stocks at the latest Chainlink NAV. The 0.30% swap fee splits 0.25% to the platform and 0.05% to the stock pool for LP farmers. Swaps earn no points, held positions do.</p></div>
           <div className="col"><div className="step">LP</div><h3>Liquidity and staking</h3><p>Provide liquidity and collect trading fees, or stake shares. Both accrue points daily while your position sits there.</p></div>

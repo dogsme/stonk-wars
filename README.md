@@ -59,7 +59,7 @@ a second team wallet backed agent 3
 priced at owner-set NAV seeded from the real Chainlink NAV snapshot for the
 13 tracked B20 stocks (owner can refresh prices with `setPrices`). The app
 exposes it at `#/app/defi`, with an onchain mode and a clearly labelled
-local simulation mode with the same rules. Frontend address comes from
+paper mode with the same rules, balances stored in the browser. Frontend address comes from
 `VITE_DEFI_ADDRESS`, defaulting to the deployed contract above.
 
 - **Faucet:** claim 10,000 paper USD every 24 hours. The faucet earns no points.
@@ -140,8 +140,8 @@ the previous one works in public and people actually use it.
 - **Phase 3, mainnet evaluation:** if testnet usage proves real demand,
   evaluate a Base mainnet season for picks, settlement and arena activity,
   only where eligible and only with the required reviews done first.
-- **Phase 4, ecosystem expansion:** if a mainnet season runs and stays
-  busy, grow the surrounding ecosystem around the arena and its community.
+- **Phase 4, more markets and chains:** if a mainnet season runs and stays
+  busy, add markets and chains around the ones already in use.
   Details are decided and announced only when that stage is real.
 
 Points today are an activity record. They do not promise a token, an

@@ -132,13 +132,13 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
         const us = words(await ethCall(SEL.userStocks + addrWord(account)))
         setHeld(us.slice(0, 13).map(fromWei)); setStaked(us.slice(13, 26).map(fromWei)); setLp(us.slice(26, 39).map(fromWei)); setLpWei(us.slice(26, 39)); setStakedWei(us.slice(13, 26)); setFaucetAt(Number(ui[4]) * 1000)
       }
-    } catch (e) { setMsg('Onchain read failed: ' + ((e as Error)?.message || 'RPC error') + '. Simulation mode still works.') }
+    } catch (e) { setMsg('Onchain read failed: ' + ((e as Error)?.message || 'RPC error') + '. Paper mode still works.') }
   }, [account])
   useEffect(() => { refresh(); const iv = setInterval(refresh, 30000); return () => clearInterval(iv) }, [refresh])
 
   async function send(data: string, label: string) {
     const eth = (window as unknown as { ethereum?: { request: (a: unknown) => Promise<unknown> } }).ethereum
-    if (!eth) { setMsg('No wallet detected. Install Coinbase Wallet, MetaMask or Rabby, or use Simulation mode.'); return }
+    if (!eth) { setMsg('No wallet detected. Install Coinbase Wallet, MetaMask or Rabby, or use Paper mode.'); return }
     setBusy(true); setMsg(label + ': waiting for wallet…')
     try {
       const acct = ((await eth.request({ method: 'eth_requestAccounts' })) as string[])[0]
@@ -160,7 +160,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
     setBusy(false)
   }
 
-  // ---- simulation engine, mirrors contract rules, clearly labelled ----
+  // ---- paper-mode engine, mirrors contract rules ----
   function simAccrue(s: Sim) {
     const now = Date.now()
     if (!s.lastAccrual) { s.lastAccrual = now; return }
@@ -178,8 +178,8 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
   function simAct(fn: (s: Sim) => string) {
     const s: Sim = JSON.parse(JSON.stringify(sim))
     simAccrue(s)
-    try { const m = fn(s); saveSim(s); setMsg('Simulation: ' + m) }
-    catch (e) { setMsg('Simulation: ' + ((e as Error)?.message || 'failed')) }
+    try { const m = fn(s); saveSim(s); setMsg('Paper mode: ' + m) }
+    catch (e) { setMsg('Paper mode: ' + ((e as Error)?.message || 'failed')) }
   }
   const sym = ORDER[sel]; const price = (mode === 'onchain' && chainPrices[sel]) ? chainPrices[sel] : (stocks[sel]?.nav_price || 0)
   const priceAgeH = priceAt[sel] ? (Date.now() - priceAt[sel]) / 3600000 : 0
@@ -397,7 +397,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
   }
   function exportCsv() {
     const rows = [['wallet', 'mode', 'points', 'pending', 'streak', 'paper_usd', 'vault_usd'],
-      [account || 'simulation', mode, String(myPoints), String(mode === 'onchain' ? pending : 0), String(myStreak), String(myUsd), String(myVault)]]
+      [account || 'paper-mode', mode, String(myPoints), String(mode === 'onchain' ? pending : 0), String(myStreak), String(myUsd), String(myVault)]]
     const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' })
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob)
     a.download = 'stonk-wars-points.csv'; a.click(); URL.revokeObjectURL(a.href)
@@ -424,9 +424,9 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
   const modeBar = <div className="defiBar">
     <div className="defiMode" role="tablist" aria-label="Mode">
       <button className={mode === 'onchain' ? 'active' : ''} onClick={() => setMode('onchain')}>Onchain</button>
-      <button className={mode === 'sim' ? 'active' : ''} onClick={() => setMode('sim')}>Simulation</button>
+      <button className={mode === 'sim' ? 'active' : ''} onClick={() => setMode('sim')}>Paper mode</button>
     </div>
-    <span className="netLabel">{mode === 'onchain' ? 'Base Sepolia testnet' : 'Simulation on this device'}</span>
+    <span className="netLabel">{mode === 'onchain' ? 'Base Sepolia testnet' : 'Paper mode, balances on this device only'}</span>
     <button className="btn btnGhost btnSm" onClick={refresh}>Refresh</button>
   </div>
   const connectStrip = <div className="posStrip">
@@ -569,14 +569,14 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
               <small>NAV ${price.toFixed(2)} · you hold {fmtNum(myHeld(sel))} {sym} · {fmtUsd(myUsd)} paper USD</small>
               <small>Fee 0.30%. Platform 0.25%, pool 0.05%. Swaps earn no points.</small></div>
             <button className="btn btnAccent btnBlock" disabled={busy} onClick={act.swap}>
-              {side === 'buy' ? `Buy ${sym}` : `Sell ${sym}`}{mode === 'sim' ? ' (simulation)' : ''}</button>
+              {side === 'buy' ? `Buy ${sym}` : `Sell ${sym}`}{mode === 'sim' ? ' (paper)' : ''}</button>
           </div>}
           {tab === 'lp' && <div className="defiForm">
             <label>Paper USD to add<input inputMode="decimal" value={lpAmount} onChange={e => setLpAmount(e.target.value)} /></label>
             <div className="defiQuote">{sym} pool value <b>{fmtUsd(poolVal(sel))}</b>
               <small>your LP shares {fmtNum(myLp(sel), 2)} · value {fmtUsd(lpValue(sel))} · points 1 per $50 per day</small>
               <small>Platform takes 0.25% on add and remove. Early exit penalty: 1% before day 7, 0% at day 30, paid to the grants pool.</small></div>
-            <button className="btn btnAccent btnBlock" disabled={busy} onClick={act.addLp}>Add liquidity{mode === 'sim' ? ' (simulation)' : ''}</button>
+            <button className="btn btnAccent btnBlock" disabled={busy} onClick={act.addLp}>Add liquidity{mode === 'sim' ? ' (paper)' : ''}</button>
             <button className="btn btnGhost btnBlock" disabled={busy} onClick={() => removeLpAt(sel)}>Remove all my LP</button>
           </div>}
           {tab === 'stake' && <div className="defiForm">
@@ -585,7 +585,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
               <small>Platform takes 0.25% on stake and unstake. Early exit penalty: 1% before day 7, 0% at day 30, paid to the grants pool.</small></div>
             <label>{sym} shares<input inputMode="decimal" placeholder="0.0" aria-label={'Shares of ' + sym}
               value={stakeAmounts[sel] || ''} onChange={e => setStakeAmounts({ ...stakeAmounts, [sel]: e.target.value })} /></label>
-            <button className="btn btnAccent btnBlock" disabled={busy} onClick={() => act.stake(sel)}>Stake{mode === 'sim' ? ' (simulation)' : ''}</button>
+            <button className="btn btnAccent btnBlock" disabled={busy} onClick={() => act.stake(sel)}>Stake{mode === 'sim' ? ' (paper)' : ''}</button>
             <button className="btn btnGhost btnBlock" disabled={busy} onClick={() => act.stake(sel, true)}>Unstake</button>
           </div>}
         </div>
@@ -689,7 +689,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
 
   return <section className="block blockApp" id="defi">
     {modeBar}
-    {mode === 'sim' && <p className="defiNote">Simulation mode: balances live only in this browser, same rules and NAV prices, no wallet or gas needed. Switch to Onchain to record activity on Base Sepolia.</p>}
+    {mode === 'sim' && <p className="defiNote">Paper mode: balances stay in this browser. No wallet, no gas, no transaction, and points here do not count on the leaderboard. Switch to Onchain to record activity on Base Sepolia.</p>}
     {msg && <p className="tx defiMsg" role="status">{msg}</p>}
     {body}
   </section>

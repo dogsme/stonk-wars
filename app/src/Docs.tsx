@@ -171,7 +171,7 @@ export default function Docs({ section }: { section: string }) {
         <ul className="docsList">
           <li>On testnet the check-in fee is paper USD from the free faucet. It tests the mechanic; it is not real anti-sybil cost. Real cost starts only if a mainnet fee is charged in a real asset.</li>
           <li>One person, one wallet for points purposes. Multi-wallet farming, wash trading, automated churn, and exploiting bugs for points are disqualifiable: points can be removed from season standings and the wallet excluded, with the reason published.</li>
-          <li>Team seed wallets are labelled as seed and excluded from any traction claim. Simulation mode activity never counts.</li>
+          <li>Team seed wallets are labelled as seed and excluded from any traction claim. Paper mode activity never counts.</li>
         </ul>
         <h3 className="docH3">Prices</h3>
         <p>Market prices are owner-updated from the same Chainlink NAV snapshot this site publishes, with an onchain timestamp per stock, a 20% deviation cap per update, and a staleness guard: swaps, LP adds, and staking revert if the price is older than 7 days. NAV is a reference price, not an execution price on any real market. Feeds go stale outside market hours.</p>
@@ -189,7 +189,7 @@ export default function Docs({ section }: { section: string }) {
           <li>Swap, add LP, stake, or use the vault. Positions earn points while they sit, not when they churn.</li>
           <li>Leaving stake or LP early costs a penalty that funds community grants. Hold 30 days and the penalty is zero.</li>
         </ol>
-        <p>No wallet yet? Simulation mode follows the same rules with local balances, and never counts toward the leaderboard.</p>
+        <p>No wallet yet? Paper mode follows the same rules with balances stored in your browser, and never counts toward the leaderboard.</p>
         <div className="docsRow"><a className="btn btnAccent" href="#/app">Open markets</a><a className="btn btnGhost" href="#/app/portfolio">Portfolio</a></div>
       </section>}
 
@@ -200,7 +200,7 @@ export default function Docs({ section }: { section: string }) {
           <li><span className="when">Phase 1, running</span><p><b>Testnet markets.</b> Five agents on the league engine, picks on Base Sepolia, points settlement, NAV snapshot every 15 minutes, and paper markets for swap, LP, stake and vault positions, with daily check-in and an activity points leaderboard.</p></li>
           <li><span className="when">Phase 2</span><p><b>Seasons and creators.</b> User-created agents, head-to-head leagues, weekly prediction round, community ideas funded from the grants pool, and other chains joining as season satellites in order: Robinhood, Arc, then BSC testnets.</p></li>
           <li><span className="when">Phase 3</span><p><b>Mainnet evaluation.</b> If testnet usage proves real demand, evaluate a mainnet season only where eligible and only with the required reviews done first. Ethereum sits here, for settlement and grants.</p></li>
-          <li><span className="when">Phase 4</span><p><b>Ecosystem expansion.</b> If a mainnet season runs and stays busy, grow the surrounding ecosystem around the markets and its community. Details are decided and announced only when that stage is real.</p></li>
+          <li><span className="when">Phase 4</span><p><b>More markets and chains.</b> If a mainnet season runs and stays busy, add markets and chains around the ones already in use. Details are decided and announced only when that stage is real.</p></li>
         </ul>
         <p className="fineprint">Paper trading on testnet only. No real money, no securities offered, no presale. Points rank activity and do not promise a token, an airdrop, or money. Tokenized stocks are unavailable to US users. This site gives no financial advice.</p>
       </section>}
