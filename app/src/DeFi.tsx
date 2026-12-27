@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 
-export type DeFiTok = { symbol: string; name: string; nav_price: number; icon_url?: string }
+export type DeFiTok = { symbol: string; name: string; nav_price: number; icon_url?: string; nav_price_updated_at?: string; contract_address?: string; multiplier?: number; total_supply?: number }
 
 const DEPLOYED = '0x8fd947cf1ff03fa5ed72e18e19c091e993d3b880'
 export const DEFI_ADDRESS = (import.meta.env.VITE_DEFI_ADDRESS as string | undefined) || DEPLOYED
@@ -68,13 +68,17 @@ const PLATFORM_BPS = 0.0025
 const penaltyRate = (since: number) => { if (!since) return 0; const age = (Date.now() - since) / 86400000; return age < 7 ? 0.01 : age >= 30 ? 0 : 0.01 * (30 - age) / 23 }
 const streakPoints = (day: number) => day <= 7 ? 5 : day <= 14 ? 7 : day <= 21 ? 10 : day <= 28 ? 14 : 20
 
-export default function DeFi({ toks, account, onConnect }: { toks: DeFiTok[]; account: string; onConnect: () => void }) {
+export default function DeFi({ toks, account, onConnect, view, symbol, leaguePick }: { toks: DeFiTok[]; account: string; onConnect: () => void; view: 'markets' | 'portfolio' | 'asset'; symbol?: string; leaguePick?: ReactNode }) {
   const stocks = useMemo(() => ORDER.map(sym => toks.find(t => t.symbol === sym)).filter(Boolean) as DeFiTok[], [toks])
-  const [tab, setTab] = useState<'swap' | 'pools' | 'stake' | 'vault' | 'points'>('swap')
+  const [tab, setTab] = useState<'swap' | 'lp' | 'stake'>('swap')
+  const [search, setSearch] = useState('')
+  const [sortKey, setSortKey] = useState<'stock' | 'nav' | 'pool'>('pool')
+  const [sortDir, setSortDir] = useState(-1)
   const [mode, setMode] = useState<'onchain' | 'sim'>('onchain')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
-  const [sel, setSel] = useState(9) // NVDAc
+  const [sel, setSel] = useState(() => { const i = symbol ? ORDER.indexOf(symbol) : -1; return i >= 0 ? i : 9 }) // NVDAc default
+  useEffect(() => { if (symbol) { const i = ORDER.indexOf(symbol); if (i >= 0) setSel(i) } }, [symbol])
   const [side, setSide] = useState<'buy' | 'sell'>('buy')
   const [amount, setAmount] = useState('1000')
   const [lpAmount, setLpAmount] = useState('1000')
@@ -92,7 +96,7 @@ export default function DeFi({ toks, account, onConnect }: { toks: DeFiTok[]; ac
   const [nextAt, setNextAt] = useState(0); const [expiresAt, setExpiresAt] = useState(0)
   const [platformFees, setPlatformFees] = useState(0); const [grantsPool, setGrantsPool] = useState(0)
   const [chainPrices, setChainPrices] = useState<number[]>([]); const [priceAt, setPriceAt] = useState<number[]>([])
-  const [seasonEnd, setSeasonEnd] = useState(0); const [lpWei, setLpWei] = useState<bigint[]>([])
+  const [seasonEnd, setSeasonEnd] = useState(0); const [lpWei, setLpWei] = useState<bigint[]>([]); const [stakedWei, setStakedWei] = useState<bigint[]>([])
   const [faucetAt, setFaucetAt] = useState(0)
   const [sim, setSim] = useState<Sim>(() => {
     try { return { ...emptySim(), ...JSON.parse(localStorage.getItem('stonk-defi-sim') || '{}') } } catch { return emptySim() }
@@ -126,7 +130,7 @@ export default function DeFi({ toks, account, onConnect }: { toks: DeFiTok[]; ac
         const ui = words(await ethCall(SEL.userInfo + addrWord(account)))
         setUsd(fromWei(ui[0])); setPoints(Number(ui[1])); setPending(Number(ui[2])); setVault(fromWei(ui[3]))
         const us = words(await ethCall(SEL.userStocks + addrWord(account)))
-        setHeld(us.slice(0, 13).map(fromWei)); setStaked(us.slice(13, 26).map(fromWei)); setLp(us.slice(26, 39).map(fromWei)); setLpWei(us.slice(26, 39)); setFaucetAt(Number(ui[4]) * 1000)
+        setHeld(us.slice(0, 13).map(fromWei)); setStaked(us.slice(13, 26).map(fromWei)); setLp(us.slice(26, 39).map(fromWei)); setLpWei(us.slice(26, 39)); setStakedWei(us.slice(13, 26)); setFaucetAt(Number(ui[4]) * 1000)
       }
     } catch (e) { setMsg('Onchain read failed: ' + ((e as Error)?.message || 'RPC error') + '. Simulation mode still works.') }
   }, [account])
@@ -329,175 +333,364 @@ export default function DeFi({ toks, account, onConnect }: { toks: DeFiTok[]; ac
   const myPlatformFees = mode === 'onchain' ? platformFees : (sim.platformFees || 0)
   const myGrantsPool = mode === 'onchain' ? grantsPool : (sim.grantsPool || 0)
   const hoursLeft = (t: number) => Math.max(0, (t - Date.now()) / 3600000)
-  const stockSelect = <select className="defiSelect" value={sel} onChange={e => setSel(+e.target.value)} aria-label="Select stock">
-    {ORDER.map((sym2, i) => <option key={sym2} value={i}>{sym2} · ${((mode === 'onchain' && chainPrices[i]) ? chainPrices[i] : (stocks[i]?.nav_price || 0)).toFixed(2)}</option>)}
+  // ---- derived values for the three views ----
+  const showPos = mode === 'sim' || !!account
+  const tokAt = (i: number) => toks.find(t => t.symbol === ORDER[i])
+  const navOf = (i: number) => (mode === 'onchain' && chainPrices[i]) ? chainPrices[i] : (tokAt(i)?.nav_price || stocks[i]?.nav_price || 0)
+  const lpSharesTotal = (i: number) => mode === 'onchain' ? (poolShares[i] || 0) : (sim.pools[ORDER[i]]?.shares || 0)
+  const lpValue = (i: number) => { const t = lpSharesTotal(i); return t > 0 ? poolVal(i) * myLp(i) / t : 0 }
+  const stakedValue = (i: number) => myStaked(i) * navOf(i)
+  const heldValue = (i: number) => myHeld(i) * navOf(i)
+  const totalPools = ORDER.reduce((s, _, i) => s + poolVal(i), 0)
+  const totalLpValue = ORDER.reduce((s, _, i) => s + lpValue(i), 0)
+  const totalStakedValue = ORDER.reduce((s, _, i) => s + stakedValue(i), 0)
+  const pointsIssued = board.reduce((s, r) => s + r.pts, 0)
+  const fmtTs = (ms: number) => ms ? new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
+  const navUpdatedMs = (i: number) => {
+    const iso = tokAt(i)?.nav_price_updated_at
+    const t = iso ? new Date(iso).getTime() : 0
+    return t || priceAt[i] || 0
+  }
+  const isStale = (i: number) => { const t = navUpdatedMs(i); return t > 0 && Date.now() - t > 30 * 60 * 1000 }
+  const pricePaused = mode === 'onchain' && priceAt[sel] > 0 && Date.now() - priceAt[sel] > 7 * 86400000
+  const dash = '-'
+
+  // Direct per-row exits for Portfolio. These take the row index as an
+  // argument instead of reading sel or stakeAmounts state, so a click
+  // cannot act on a stale selection.
+  function removeLpAt(i: number) {
+    const s2 = ORDER[i]
+    if (myLp(i) <= 0) { setMsg('No LP shares in the ' + s2 + ' pool yet.'); return }
+    if (mode === 'onchain') return send(SEL.removeLiquidity + word(i) + word(lpWei[i] || 0n), `Remove LP ${s2}`)
+    const px = stocks[i]?.nav_price || 0
+    simAct(s => {
+      const pool = s.pools[s2]; const sh = s.lp[s2] || 0
+      let usdOut = pool.usd * sh / pool.shares; const stockOut = pool.stock * sh / pool.shares
+      pool.usd -= usdOut; pool.stock -= stockOut; pool.shares -= sh; s.lp[s2] = 0
+      const value = usdOut + stockOut * px
+      const pen = value * penaltyRate((s.lpSince || {})[s2] || 0)
+      s.platformFees = (s.platformFees || 0) + value * PLATFORM_BPS
+      s.grantsPool = (s.grantsPool || 0) + pen
+      usdOut = Math.max(0, usdOut - value * PLATFORM_BPS - pen)
+      s.usd += usdOut; s.held[s2] = (s.held[s2] || 0) + stockOut
+      return `removed LP: ${fmtUsd(usdOut)} + ${fmtNum(stockOut)} ${s2} (0.25% platform, ${fmtUsd(pen)} early-exit penalty to grants pool)`
+    })
+  }
+  function unstakeAll(i: number) {
+    const s2 = ORDER[i]
+    if (myStaked(i) <= 0) { setMsg('No staked ' + s2 + ' shares yet.'); return }
+    if (mode === 'onchain') return send(SEL.unstakeStock + word(i) + word(stakedWei[i] || 0n), 'Unstake ' + s2)
+    const amt = sim.staked[s2] || 0
+    simAct(s => {
+      const px = stocks[i]?.nav_price || 0, value = amt * px
+      const pen = value * penaltyRate((s.stakeSince || {})[s2] || 0)
+      s.platformFees = (s.platformFees || 0) + value * PLATFORM_BPS
+      s.grantsPool = (s.grantsPool || 0) + pen
+      s.staked[s2] = 0; s.held[s2] = (s.held[s2] || 0) + amt * (1 - PLATFORM_BPS - penaltyRate((s.stakeSince || {})[s2] || 0))
+      return `unstaked ${fmtNum(amt)} ${s2} (0.25% platform, ${fmtUsd(pen)} penalty to grants pool)`
+    })
+  }
+  const penaltyCell = (i: number, kind: 'lp' | 'stake') => {
+    if (mode !== 'sim') return '1% before day 7, 0% at day 30'
+    const since = kind === 'lp' ? (sim.lpSince || {})[ORDER[i]] || 0 : (sim.stakeSince || {})[ORDER[i]] || 0
+    return (penaltyRate(since) * 100).toFixed(2) + '% if you exit today'
+  }
+  function exportCsv() {
+    const rows = [['wallet', 'mode', 'points', 'pending', 'streak', 'paper_usd', 'vault_usd'],
+      [account || 'simulation', mode, String(myPoints), String(mode === 'onchain' ? pending : 0), String(myStreak), String(myUsd), String(myVault)]]
+    const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' })
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob)
+    a.download = 'stonk-wars-points.csv'; a.click(); URL.revokeObjectURL(a.href)
+  }
+  function copyShare() {
+    const text = `STONK WARS testnet: streak day ${myStreak}, ${myPoints} activity points on Base Sepolia. Paper only, points promise nothing. https://dogsme.github.io/stonk-wars/#/app/portfolio`
+    navigator.clipboard?.writeText(text); setMsg('Share text copied. It promises no token.')
+  }
+
+  const sortBy = (k: 'stock' | 'nav' | 'pool') => {
+    if (k === sortKey) setSortDir(d => -d)
+    else { setSortKey(k); setSortDir(k === 'stock' ? 1 : -1) }
+  }
+  const arrow = (k: 'stock' | 'nav' | 'pool') => sortKey === k ? (sortDir > 0 ? ' ↑' : ' ↓') : ''
+  const marketRows = ORDER.map((s, i) => ({ s, i, tok: tokAt(i) }))
+    .filter(r => r.tok && (r.s + ' ' + (r.tok?.name || '')).toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => {
+      const v = sortKey === 'stock' ? a.s.localeCompare(b.s)
+        : sortKey === 'nav' ? navOf(a.i) - navOf(b.i)
+        : poolVal(a.i) - poolVal(b.i)
+      return v * sortDir
+    })
+
+  const modeBar = <div className="defiBar">
+    <div className="defiMode" role="tablist" aria-label="Mode">
+      <button className={mode === 'onchain' ? 'active' : ''} onClick={() => setMode('onchain')}>Onchain</button>
+      <button className={mode === 'sim' ? 'active' : ''} onClick={() => setMode('sim')}>Simulation</button>
+    </div>
+    <span className="netLabel">{mode === 'onchain' ? 'Base Sepolia testnet' : 'Simulation on this device'}</span>
+    <button className="btn btnGhost btnSm" onClick={refresh}>Refresh</button>
+  </div>
+  const connectStrip = <div className="posStrip">
+    <span>Connect a wallet to see your positions.</span>
+    <button className="btn btnAccent btnSm" onClick={onConnect}>Connect wallet</button>
+    <span className="defiSub">You need a little Base Sepolia ETH for gas. Free faucets are listed at <a href="https://docs.base.org/get-started/get-funds" target="_blank" rel="noreferrer">docs.base.org</a>. No faucet should ask for your private key.</span>
+  </div>
+  const smallPrint = <p className="defiSub defiSmallPrint">Paper USD and paper shares on Base Sepolia testnet. They have no monetary value and are not securities. Points rank activity. They do not promise a token or money.</p>
+  const stockSelect = <select className="defiSelect" value={sel} aria-label="Select stock"
+    onChange={e => { const i = +e.target.value; setSel(i); location.hash = '#/app/asset/' + ORDER[i] }}>
+    {ORDER.map((sym2, i) => <option key={sym2} value={i}>{sym2} · ${navOf(i).toFixed(2)}</option>)}
   </select>
 
-  return <section className="block blockApp" id="defi">
-    <div className="blockHead"><h2><span className="kicker">Paper DeFi arena</span>Swap · LP · Stake · Vault · Points</h2>
-      <a href={`https://sepolia.basescan.org/address/${DEFI_ADDRESS}`} target="_blank" rel="noreferrer">DeFi contract ↗</a></div>
-    <p className="blockSub">Trade paper USD against the same B20 stocks at Chainlink NAV, provide liquidity, stake shares, park paper USD in the vault, and stack points. Everything runs on Base Sepolia testnet. Paper only: no real money, no securities, no presale, and points rank activity without promising a token or money.</p>
+  const leaderboard = <div className="panel defiPanel">
+    <div className="defiHeadRow"><h3>Points leaderboard</h3>
+      <button className="btn btnGhost btnSm" onClick={exportCsv}>Export points CSV</button></div>
+    <p className="muted">Live from the Base Sepolia contract, sorted by points including pending accrual. Staked shares earn 1 point per $100 per day, LP 1 per $50, vault 1 per $200. Faucet claims and swaps earn no points.</p>
+    {board.length ? <div className="tblWrap"><table className="tbl">
+      <thead><tr><th>Rank</th><th>Wallet</th><th className="right">Points</th></tr></thead>
+      <tbody>{board.slice(0, 25).map((r, i) => <tr key={r.addr} className={account && r.addr.toLowerCase() === account.toLowerCase() ? 'myRow' : ''}>
+        <td>{i + 1}</td><td><span className="defiAvatar" style={{ background: `hsl(${avatarHue(r.addr)} 55% 45%)` }} aria-hidden="true">{displayName(r.addr).slice(0, 1)}</span><b>{displayName(r.addr)}</b> <span className="mono">{r.addr.slice(0, 6)}…{r.addr.slice(-4)}</span>{account && r.addr.toLowerCase() === account.toLowerCase() ? ' (you)' : ''}</td>
+        <td className="right"><b>{r.pts.toLocaleString()}</b></td></tr>)}</tbody>
+    </table></div> : <p className="muted">No wallets yet. Claim the faucet to open the board.</p>}
+  </div>
 
-    <div className="defiBar">
-      <div className="defiMode" role="tablist" aria-label="Mode">
-        <button className={mode === 'onchain' ? 'active' : ''} onClick={() => setMode('onchain')}>Onchain · Base Sepolia</button>
-        <button className={mode === 'sim' ? 'active' : ''} onClick={() => setMode('sim')}>Simulation · this device</button>
+  let body: ReactNode = null
+
+  if (view === 'markets') {
+    body = <>
+      <h2 className="defiTitle">Markets</h2>
+      <div className="stats defiStats">
+        <div><b>{fmtUsd(totalPools)}</b><span>Total in pools (paper USD)</span></div>
+        <div><b>{showPos ? fmtUsd(totalStakedValue) : dash}</b><span>Your staked value (paper USD)</span></div>
+        <div><b>{showPos ? fmtUsd(myVault) : dash}</b><span>Your vault (paper USD)</span></div>
+        <div><b>{pointsIssued.toLocaleString()}</b><span>Points issued</span></div>
       </div>
-      {mode === 'onchain' && !account && <button className="btn btnAccent btnSm" onClick={onConnect}>Connect wallet</button>}
-      <button className="btn btnGhost btnSm" onClick={refresh}>Refresh balances</button>
-    </div>
-    {mode === 'sim' && <p className="defiNote">Simulation mode: balances live only in this browser, same rules and NAV prices, no wallet or gas needed. Switch to Onchain to record activity on Base Sepolia.</p>}
-    {mode === 'onchain' && !account && <p className="defiNote">Pool and leaderboard data below is live from Base Sepolia. Connect a wallet to see your balances and transact; you need a little Base Sepolia ETH for gas. Get it free: 1) open the <a href="https://docs.base.org/get-started/get-funds" target="_blank" rel="noreferrer">official Base faucet list</a>, 2) pick a Base Sepolia faucet and paste your wallet address, 3) wait for the ETH, then claim paper USD here. No faucet should ask for your private key.</p>}
-
-    <div className="stats defiStats">
-      <div><b>{fmtUsd(myUsd)}</b><span>paper USD balance</span></div>
-      <div><b>{myPoints.toLocaleString()}{mode === 'onchain' && pending > 0 ? ` +${pending}` : ''}</b><span>points{mode === 'onchain' && pending > 0 ? ' (+pending)' : ''}</span></div>
-      <div><b>{fmtUsd(myVault)}</b><span>in vault</span></div>
-      <div><b>{fmtUsd(stocks.reduce((s, t, i) => s + (myHeld(i) + myStaked(i)) * t.nav_price, 0))}</b><span>stock value held + staked</span></div>
-      <div><b>{board.length}</b><span>wallets on leaderboard</span></div>
-    </div>
-
-    {(() => {
-      const steps = [
-        ['Claim the faucet', mode === 'onchain' ? faucetAt > 0 : sim.lastFaucet > 0],
-        ['Daily check-in', myStreak > 0],
-        ['First swap', ORDER.some((_, i) => myHeld(i) > 0 || myStaked(i) > 0)],
-        ['First LP position', ORDER.some((_, i) => myLp(i) > 0)],
-      ] as [string, boolean][]
-      const done = steps.filter(x => x[1]).length
-      return <div className="panel defiPanel"><h3>First 60 seconds · {done}/4 done</h3>
+      {showPos ? <div className="posStrip">
+        <span><small>Balance</small><b>{fmtUsd(myUsd)}</b></span>
+        <span><small>LP value</small><b>{fmtUsd(totalLpValue)}</b></span>
+        <span><small>Staked value</small><b>{fmtUsd(totalStakedValue)}</b></span>
+        <span><small>Vault</small><b>{fmtUsd(myVault)}</b></span>
+        <span><small>Points</small><b>{myPoints.toLocaleString()}{mode === 'onchain' && pending > 0 ? ` +${pending} pending` : ''}</b></span>
+        <span className="defiRow">
+          <button className="btn btnGhost btnSm" disabled={busy} onClick={act.claimPoints}>Claim points</button>
+          <button className="btn btnAccent btnSm" disabled={busy} onClick={act.faucet}>Get paper USD</button>
+        </span>
+      </div> : connectStrip}
+      <p className="vaultLine">Paper USD vault. 1 point per $200 per day. <a href="#/app/portfolio">Deposit or withdraw in Portfolio</a></p>
+      <input className="search defiSearch" type="search" placeholder="Search symbol or name" aria-label="Search stocks"
+        value={search} onChange={e => setSearch(e.target.value)} />
+      <div className="tblWrap"><table className="tbl defiTbl">
+        <thead><tr>
+          <th aria-sort={sortKey === 'stock' ? (sortDir > 0 ? 'ascending' : 'descending') : undefined}><button type="button" className="sortBtn" onClick={() => sortBy('stock')}>Stock{arrow('stock')}</button></th>
+          <th className="right" aria-sort={sortKey === 'nav' ? (sortDir > 0 ? 'ascending' : 'descending') : undefined}><button type="button" className="sortBtn" onClick={() => sortBy('nav')}>NAV{arrow('nav')}</button></th>
+          <th className="right" aria-sort={sortKey === 'pool' ? (sortDir > 0 ? 'ascending' : 'descending') : undefined}><button type="button" className="sortBtn" onClick={() => sortBy('pool')}>Pool (paper USD){arrow('pool')}</button></th>
+          <th className="right">LP points</th>
+          <th className="right">Stake points</th>
+          <th className="right">Your position</th>
+          <th></th>
+        </tr></thead>
+        <tbody>
+          {marketRows.map(({ s, i, tok }) => {
+            const pos = lpValue(i) + stakedValue(i)
+            return <tr key={s} className="clickable" onClick={() => { location.hash = '#/app/asset/' + s }}>
+              <td>{tok?.icon_url && <img className="ico" src={tok.icon_url} alt="" loading="lazy" decoding="async" width="20" height="20" />}<b>{s}</b> {tok?.name}</td>
+              <td className="right">${navOf(i).toFixed(2)}{isStale(i) && <em className="stale"> stale</em>}
+                <small className="defiSub">{navUpdatedMs(i) ? 'updated ' + fmtTs(navUpdatedMs(i)) : 'update time unknown'}</small></td>
+              <td className="right">{fmtUsd(poolVal(i))}</td>
+              <td className="right">1 / $50 / day</td>
+              <td className="right">1 / $100 / day</td>
+              <td className="right">{showPos && pos > 0
+                ? <>{fmtUsd(pos)}<small className="defiSub">LP {fmtUsd(lpValue(i))} · staked {fmtUsd(stakedValue(i))}</small></>
+                : dash}</td>
+              <td className="right"><a className="tradeLink" href={'#/app/asset/' + s} onClick={e => e.stopPropagation()}>Trade</a></td>
+            </tr>
+          })}
+          {!marketRows.length && <tr><td colSpan={7}>No stocks match "{search}".</td></tr>}
+        </tbody>
+      </table></div>
+      {leaderboard}
+      {smallPrint}
+    </>
+  } else if (view === 'asset') {
+    const tok = tokAt(sel)
+    body = <>
+      <a className="backLink" href="#/app">← Markets</a>
+      {!showPos && connectStrip}
+      <div className="assetLayout">
+        <div className="assetData">
+          <h2 className="defiTitle">{tok?.icon_url && <img className="ico" src={tok.icon_url} alt="" loading="lazy" decoding="async" width="28" height="28" />}{sym} <span className="assetName">{tok?.name || ''}</span></h2>
+          <p className="assetNav">${price.toFixed(2)}{isStale(sel) && <em className="stale"> stale</em>}</p>
+          <p className="defiSub">NAV{navUpdatedMs(sel) ? ' updated ' + fmtTs(navUpdatedMs(sel)) : ' update time unknown'}
+            {priceAt[sel] ? ` · onchain price set ${priceAgeH.toFixed(1)}h ago` : ''}. NAV history is on the League tab market record.</p>
+          <div className="panel defiPanel">
+            <h3>Pool</h3>
+            <dl className="kvList">
+              <div><dt>Pool value (paper USD)</dt><dd>{fmtUsd(poolVal(sel))}</dd></div>
+              <div><dt>USD reserve</dt><dd>{fmtUsd(mode === 'onchain' ? (poolUsd[sel] || 0) : simPool.usd)}</dd></div>
+              <div><dt>Stock reserve</dt><dd>{fmtNum(mode === 'onchain' ? (poolStock[sel] || 0) : simPool.stock)} {sym}</dd></div>
+              <div><dt>LP shares outstanding</dt><dd>{fmtNum(lpSharesTotal(sel), 2)}</dd></div>
+            </dl>
+            <h3>Your position</h3>
+            {showPos ? <dl className="kvList">
+              <div><dt>Held</dt><dd>{fmtNum(myHeld(sel))} {sym} · {fmtUsd(heldValue(sel))}</dd></div>
+              <div><dt>Staked</dt><dd>{fmtNum(myStaked(sel))} {sym} · {fmtUsd(stakedValue(sel))}</dd></div>
+              <div><dt>LP</dt><dd>{fmtNum(myLp(sel), 2)} shares · {fmtUsd(lpValue(sel))}</dd></div>
+            </dl> : <p className="muted">No position shown until a wallet is connected.</p>}
+            {(tok?.multiplier !== undefined || tok?.total_supply !== undefined) && <>
+              <h3>Token record</h3>
+              <dl className="kvList">
+                {tok?.multiplier !== undefined && <div><dt>Multiplier</dt><dd>{tok.multiplier.toFixed(6)}</dd></div>}
+                {tok?.total_supply !== undefined && <div><dt>Tokens outstanding</dt><dd>{Math.round(tok.total_supply).toLocaleString()}</dd></div>}
+                {tok?.total_supply !== undefined && <div><dt>Float at NAV</dt><dd>{fmtUsd(tok.total_supply * (tok.nav_price || 0))}</dd></div>}
+              </dl>
+            </>}
+            <p className="defiLinks">
+              {tok?.contract_address && <a href={`https://basescan.org/token/${tok.contract_address}`} target="_blank" rel="noreferrer">Contract on Basescan (Base mainnet)</a>}
+              <a href={`https://api.coinbase.com/v1/tokenized-stocks/prospectus/${sym}.pdf`} target="_blank" rel="noreferrer">Prospectus (PDF)</a>
+              <a href={`https://sepolia.basescan.org/address/${DEFI_ADDRESS}`} target="_blank" rel="noreferrer">DeFi contract (Base Sepolia)</a>
+            </p>
+          </div>
+          {smallPrint}
+        </div>
+        <div className="actionPanel panel defiPanel">
+          {stockSelect}
+          <nav className="tabs defiTabs" aria-label="Action">
+            {(['swap', 'lp', 'stake'] as const).map(t =>
+              <button key={t} type="button" className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
+                {t === 'lp' ? 'LP' : t[0].toUpperCase() + t.slice(1)}</button>)}
+          </nav>
+          {pricePaused && <p className="defiNote">Price is older than 7 days. Swap, LP and stake are paused for this stock.</p>}
+          {tab === 'swap' && <div className="defiForm">
+            <div className="defiMode">
+              <button className={side === 'buy' ? 'active' : ''} onClick={() => setSide('buy')}>Buy</button>
+              <button className={side === 'sell' ? 'active' : ''} onClick={() => setSide('sell')}>Sell</button>
+            </div>
+            <label>{side === 'buy' ? 'Paper USD amount' : sym + ' shares'}
+              <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></label>
+            <div className="defiQuote">You receive about <b>{quote}</b>
+              <small>NAV ${price.toFixed(2)} · you hold {fmtNum(myHeld(sel))} {sym} · {fmtUsd(myUsd)} paper USD</small>
+              <small>Fee 0.30%. Platform 0.25%, pool 0.05%. Swaps earn no points.</small></div>
+            <button className="btn btnAccent btnBlock" disabled={busy} onClick={act.swap}>
+              {side === 'buy' ? `Buy ${sym}` : `Sell ${sym}`}{mode === 'sim' ? ' (simulation)' : ''}</button>
+          </div>}
+          {tab === 'lp' && <div className="defiForm">
+            <label>Paper USD to add<input inputMode="decimal" value={lpAmount} onChange={e => setLpAmount(e.target.value)} /></label>
+            <div className="defiQuote">{sym} pool value <b>{fmtUsd(poolVal(sel))}</b>
+              <small>your LP shares {fmtNum(myLp(sel), 2)} · value {fmtUsd(lpValue(sel))} · points 1 per $50 per day</small>
+              <small>Platform takes 0.25% on add and remove. Early exit penalty: 1% before day 7, 0% at day 30, paid to the grants pool.</small></div>
+            <button className="btn btnAccent btnBlock" disabled={busy} onClick={act.addLp}>Add liquidity{mode === 'sim' ? ' (simulation)' : ''}</button>
+            <button className="btn btnGhost btnBlock" disabled={busy} onClick={() => removeLpAt(sel)}>Remove all my LP</button>
+          </div>}
+          {tab === 'stake' && <div className="defiForm">
+            <div className="defiQuote">Held <b>{fmtNum(myHeld(sel))} {sym}</b>
+              <small>staked {fmtNum(myStaked(sel))} {sym} · value {fmtUsd(stakedValue(sel))} · points 1 per $100 per day</small>
+              <small>Platform takes 0.25% on stake and unstake. Early exit penalty: 1% before day 7, 0% at day 30, paid to the grants pool.</small></div>
+            <label>{sym} shares<input inputMode="decimal" placeholder="0.0" aria-label={'Shares of ' + sym}
+              value={stakeAmounts[sel] || ''} onChange={e => setStakeAmounts({ ...stakeAmounts, [sel]: e.target.value })} /></label>
+            <button className="btn btnAccent btnBlock" disabled={busy} onClick={() => act.stake(sel)}>Stake{mode === 'sim' ? ' (simulation)' : ''}</button>
+            <button className="btn btnGhost btnBlock" disabled={busy} onClick={() => act.stake(sel, true)}>Unstake</button>
+          </div>}
+        </div>
+      </div>
+    </>
+  } else {
+    const heldRows = ORDER.map((s, i) => ({ s, i })).filter(r => myHeld(r.i) > 0)
+    const posRows = ORDER.flatMap((s, i) => [
+      ...(myLp(i) > 0 ? [{ s, i, kind: 'lp' as const, value: lpValue(i), perDay: lpValue(i) / 50 }] : []),
+      ...(myStaked(i) > 0 ? [{ s, i, kind: 'stake' as const, value: stakedValue(i), perDay: stakedValue(i) / 100 }] : []),
+    ])
+    const steps = [
+      ['Claim the faucet', mode === 'onchain' ? faucetAt > 0 : sim.lastFaucet > 0],
+      ['Daily check-in', myStreak > 0],
+      ['First swap', ORDER.some((_, i) => myHeld(i) > 0 || myStaked(i) > 0)],
+      ['First LP position', ORDER.some((_, i) => myLp(i) > 0)],
+    ] as [string, boolean][]
+    body = <>
+      <h2 className="defiTitle">Portfolio</h2>
+      {!showPos && connectStrip}
+      <div className="panel defiPanel">
+        <div className="defiHeadRow"><h3>Balances</h3>
+          <button className="btn btnAccent btnSm" disabled={busy} onClick={act.faucet}>Get paper USD</button></div>
+        <dl className="kvList">
+          <div><dt>Paper USD</dt><dd>{showPos ? fmtUsd(myUsd) : dash}</dd></div>
+          <div><dt>Vault (paper USD)</dt><dd>{showPos ? fmtUsd(myVault) : dash}</dd></div>
+        </dl>
+        <p className="defiSub">Faucet pays 10,000 paper USD once a day. It earns no points.</p>
+        {showPos && heldRows.length ? <div className="tblWrap"><table className="tbl defiTbl">
+          <thead><tr><th>Stock</th><th className="right">Shares held</th><th className="right">NAV</th><th className="right">Value (paper USD)</th></tr></thead>
+          <tbody>{heldRows.map(({ s, i }) => <tr key={s} className="clickable" onClick={() => { location.hash = '#/app/asset/' + s }}>
+            <td>{tokAt(i)?.icon_url && <img className="ico" src={tokAt(i)?.icon_url} alt="" loading="lazy" decoding="async" width="20" height="20" />}<b>{s}</b> {tokAt(i)?.name}</td>
+            <td className="right">{fmtNum(myHeld(i))}</td>
+            <td className="right">${navOf(i).toFixed(2)}{isStale(i) && <em className="stale"> stale</em>}</td>
+            <td className="right">{fmtUsd(heldValue(i))}</td></tr>)}</tbody>
+        </table></div> : <p className="muted">{showPos ? 'No shares yet.' : 'Connect a wallet to see your shares.'}</p>}
+      </div>
+      <div className="panel defiPanel">
+        <h3>Positions</h3>
+        {showPos && posRows.length ? <div className="tblWrap"><table className="tbl defiTbl">
+          <thead><tr><th>Stock</th><th>Type</th><th className="right">Value (paper USD)</th><th className="right">Points per day</th><th>Exit penalty</th><th></th></tr></thead>
+          <tbody>{posRows.map(r => <tr key={r.s + r.kind}>
+            <td><b>{r.s}</b></td>
+            <td>{r.kind === 'lp' ? 'LP' : 'Staked'}</td>
+            <td className="right">{fmtUsd(r.value)}</td>
+            <td className="right">{fmtNum(r.perDay, 2)}</td>
+            <td>{penaltyCell(r.i, r.kind)}</td>
+            <td className="right">{r.kind === 'lp'
+              ? <button className="btn btnGhost btnSm" disabled={busy} onClick={() => removeLpAt(r.i)}>Remove</button>
+              : <button className="btn btnGhost btnSm" disabled={busy} onClick={() => unstakeAll(r.i)}>Unstake</button>}</td>
+          </tr>)}</tbody>
+        </table></div> : <p className="muted">{showPos ? 'No LP or staked positions yet.' : 'Connect a wallet to see your positions.'}</p>}
+        <p className="defiSub">Exit penalty goes to the grants pool, not the platform. Platform takes 0.25% on exit.</p>
+      </div>
+      <div className="panel defiPanel">
+        <h3>Paper USD vault</h3>
+        <p className="muted">1 point per $200 per day. Platform takes 0.25% on deposit and withdraw. No lockup, and no yield in money, points only.</p>
+        <div className="defiForm">
+          <label>Paper USD amount<input inputMode="decimal" value={vaultAmount} onChange={e => setVaultAmount(e.target.value)} /></label>
+          <div className="defiQuote">In vault <b>{showPos ? fmtUsd(myVault) : dash}</b>
+            <small>wallet paper USD {showPos ? fmtUsd(myUsd) : dash}</small></div>
+          <div className="defiRow">
+            <button className="btn btnAccent" disabled={busy} onClick={() => act.vaultMove(true)}>Deposit</button>
+            <button className="btn btnGhost" disabled={busy} onClick={() => act.vaultMove(false)}>Withdraw</button>
+          </div>
+        </div>
+      </div>
+      <div className="panel defiPanel">
+        <div className="defiHeadRow"><h3>Points</h3>
+          <span className="defiRow">
+            <button className="btn btnGhost btnSm" onClick={exportCsv}>Export points CSV</button>
+            <button className="btn btnGhost btnSm" onClick={copyShare}>Copy share text</button>
+          </span></div>
+        <dl className="kvList">
+          <div><dt>Banked points</dt><dd>{showPos ? myPoints.toLocaleString() : dash}</dd></div>
+          <div><dt>Pending points</dt><dd>{mode === 'onchain' ? (showPos ? pending.toLocaleString() : dash) : 'banked on each action'}</dd></div>
+          <div><dt>Platform fees collected (paper)</dt><dd>{fmtUsd(myPlatformFees)}</dd></div>
+          <div><dt>Grants pool from exit penalties (paper)</dt><dd>{fmtUsd(myGrantsPool)}</dd></div>
+        </dl>
+        <div className="defiRow">
+          <button className="btn btnGhost btnSm" disabled={busy} onClick={act.claimPoints}>Claim points</button>
+        </div>
+        <p className="checkRow">Check-in streak day {myStreak}. Next check-in pays {myNextPts} points and costs a $0.01 paper USD fee.
+          {' '}{myNextAt && Date.now() < myNextAt ? `Next window opens in ${hoursLeft(myNextAt).toFixed(1)}h.` : 'Window is open now.'}
+          {myExpiresAt && Date.now() < myExpiresAt ? ` Streak expires in ${hoursLeft(myExpiresAt).toFixed(1)}h.` : ''}
+          {' '}Miss the 36 hour window and the streak resets to day 1. Banked points stay yours.</p>
+        {showPos && myUsd < CHECKIN_FEE && <p className="defiNote">You need $0.01 paper USD for the check-in fee. Claim the faucet first.</p>}
+        <button className="btn btnSm" disabled={busy} onClick={act.checkIn}>Check in</button>
+        <p className="defiSub">Status: contract v3 on Base Sepolia · season ends {seasonEnd ? new Date(seasonEnd).toLocaleDateString(undefined, { dateStyle: 'medium' }) : 'loading'} · {board.length} wallets on the leaderboard.
+          {' '}<a href="#/docs/points">Points season rules</a> · <a href="#/docs/feedback">Feedback or idea</a> · <a href="#/docs/ideas">Community ideas</a></p>
+      </div>
+      <div className="panel defiPanel">
+        <h3>Getting started</h3>
         <ol className="defiChecklist">{steps.map(([label, ok]) =>
           <li key={label} className={ok ? 'done' : ''}>{ok ? 'Done: ' : 'Next: '}{label}</li>)}</ol>
-        <p className="muted">Status: contract v3 on Base Sepolia · season ends {seasonEnd ? new Date(seasonEnd).toLocaleDateString(undefined, { dateStyle: 'medium' }) : 'loading'} · {sym} onchain price updated {priceAt[sel] ? priceAgeH.toFixed(1) + 'h ago' : 'loading'}{priceAgeH > 36 ? ' (stale outside market hours, swaps revert after 7 days without an update)' : ''}. Season rules are frozen on the docs page of this site.</p>
-        <div className="defiRow">
-          <a className="btn btnGhost btnSm" href="#/docs/feedback">Feedback or idea</a>
-          <a className="btn btnGhost btnSm" href="#/docs/ideas">Community ideas</a><a className="btn btnGhost btnSm" href="#/docs/points">Points season rules</a>
-          <button className="btn btnGhost btnSm" onClick={() => {
-            const text = `STONK WARS testnet arena: streak day ${myStreak}, ${myPoints} activity points on Base Sepolia. Paper only, points promise nothing. https://dogsme.github.io/stonk-wars/#/app/defi`
-            navigator.clipboard?.writeText(text); setMsg('Share card text copied. Post it anywhere, it promises no token.')
-          }}>Copy share card</button>
-          <button className="btn btnGhost btnSm" onClick={() => {
-            const rows = [['wallet','mode','points','pending','streak','paper_usd','vault_usd'],
-              [account || 'simulation', mode, String(myPoints), String(mode === 'onchain' ? pending : 0), String(myStreak), String(myUsd), String(myVault)]]
-            const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' })
-            const a = document.createElement('a'); a.href = URL.createObjectURL(blob)
-            a.download = 'stonk-wars-points.csv'; a.click(); URL.revokeObjectURL(a.href)
-          }}>Export points CSV</button>
-        </div>
       </div>
-    })()}
+      {leaguePick}
+      {smallPrint}
+    </>
+  }
 
-    <div className="defiActions">
-      <button className="btn btnAccent" disabled={busy} onClick={act.faucet}>Claim 10,000 paper USD</button>
-      <button className="btn" disabled={busy} onClick={act.checkIn}>Daily check-in · streak day {myStreak} · next +{myNextPts} pts · $0.01 paper fee</button>
-      <button className="btn btnGhost" disabled={busy} onClick={act.claimPoints}>Claim accrued points</button>
-    </div>
-    <div className="panel defiPanel">
-      <h3>Daily check-in streak</h3>
-      <p className="muted">Check in every day to climb the streak: days 1-7 earn 5 points, 8-14 earn 7, 15-21 earn 10, 22-28 earn 14, day 29 onward earns 20, capped there. Each check-in costs a $0.01 fee paid to the platform. On Base Sepolia the fee is paper USD from your free faucet balance, so it tests the mechanic only and is not real anti-sybil cost yet. Multi-wallet farming is disqualifiable under the published season rules. Miss the 36 hour window and the streak resets to day 1. Points you already banked stay yours.</p>
-      <div className="stats defiStats">
-        <div><b>{myStreak}</b><span>current streak days</span></div>
-        <div><b>+{myNextPts}</b><span>points at next check-in</span></div>
-        <div><b>$0.01</b><span>paper fee per check-in</span></div>
-        <div><b>{fmtUsd(myPlatformFees)}</b><span>platform fees collected{mode === 'sim' ? ' (simulation)' : ' (paper)'}</span></div>
-        <div><b>{fmtUsd(myGrantsPool)}</b><span>grants pool from early-exit penalties (paper)</span></div>
-        <div><b>{myNextAt && Date.now() < myNextAt ? hoursLeft(myNextAt).toFixed(1) + 'h' : 'open'}</b><span>next check-in window</span></div>
-        <div><b>{myExpiresAt && Date.now() < myExpiresAt ? hoursLeft(myExpiresAt).toFixed(1) + 'h' : 'none'}</b><span>streak expires in</span></div>
-      </div>
-      {myUsd < CHECKIN_FEE && <p className="defiNote">You need $0.01 paper USD for the check-in fee. Claim the faucet first.</p>}
-    </div>
+  return <section className="block blockApp" id="defi">
+    {modeBar}
+    {mode === 'sim' && <p className="defiNote">Simulation mode: balances live only in this browser, same rules and NAV prices, no wallet or gas needed. Switch to Onchain to record activity on Base Sepolia.</p>}
     {msg && <p className="tx defiMsg" role="status">{msg}</p>}
-
-    <nav className="tabs defiTabs">
-      {(['swap', 'pools', 'stake', 'vault', 'points'] as const).map(t =>
-        <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
-          {t === 'pools' ? 'Pools / LP' : t[0].toUpperCase() + t.slice(1)}</button>)}
-    </nav>
-
-    {tab === 'swap' && <div className="panel defiPanel">
-      <h3>Swap at NAV</h3>
-      <p className="muted">Buy or sell paper shares at the onchain NAV price. Swap fee is 0.30%: 0.25% to the platform, 0.05% to that stock pool for LP farmers. Swaps earn no points, so wash trading earns nothing. Points come from held positions and the check-in streak.</p>
-      <div className="defiForm">
-        {stockSelect}
-        <div className="defiMode">
-          <button className={side === 'buy' ? 'active' : ''} onClick={() => setSide('buy')}>Buy with paper USD</button>
-          <button className={side === 'sell' ? 'active' : ''} onClick={() => setSide('sell')}>Sell shares</button>
-        </div>
-        <label>{side === 'buy' ? 'Paper USD amount' : sym + ' shares'}
-          <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></label>
-        <div className="defiQuote">You receive about <b>{quote}</b>
-          <small>NAV ${price.toFixed(2)} · you hold {fmtNum(myHeld(sel))} {sym} · {fmtUsd(myUsd)} paper USD</small></div>
-        <button className="btn btnAccent btnBlock" disabled={busy} onClick={act.swap}>
-          {side === 'buy' ? `Buy ${sym}` : `Sell ${sym}`}{mode === 'sim' ? ' (simulation)' : ''}</button>
-      </div>
-    </div>}
-
-    {tab === 'pools' && <div className="panel defiPanel">
-      <h3>Liquidity pools</h3>
-      <p className="muted">Add paper USD to a stock pool. Platform takes 0.25% of every transaction, the rest is yours: half stays as USD reserve, half converts to stock reserve at NAV. Removing LP early costs a penalty, 1% before day 7 falling to 0% at day 30, and that penalty goes to the grants pool, not the platform. LP points accrue 1 per $50 per day while pooled, never instantly.</p>
-      <div className="defiForm">
-        {stockSelect}
-        <label>Paper USD to add<input inputMode="decimal" value={lpAmount} onChange={e => setLpAmount(e.target.value)} /></label>
-        <div className="defiQuote">{sym} pool value <b>{fmtUsd(poolVal(sel))}</b>
-          <small>your LP shares {fmtNum(myLp(sel), 2)} · pool USD {fmtUsd(mode === 'onchain' ? (poolUsd[sel] || 0) : simPool.usd)} · pool stock {fmtNum(mode === 'onchain' ? (poolStock[sel] || 0) : simPool.stock)} {sym} · total LP shares {fmtNum(mode === 'onchain' ? (poolShares[sel] || 0) : simPool.shares, 2)}</small></div>
-        <div className="defiRow">
-          <button className="btn btnAccent" disabled={busy} onClick={act.addLp}>Add liquidity</button>
-          <button className="btn btnGhost" disabled={busy} onClick={act.removeLp}>Remove all my LP</button>
-        </div>
-      </div>
-      <div className="tblWrap"><table className="tbl">
-        <thead><tr><th>Pool</th><th className="right">NAV</th><th className="right">Pool value</th><th className="right">My LP shares</th></tr></thead>
-        <tbody>{stocks.map((t, i) => <tr key={t.symbol} className={'clickable' + (sel === i ? ' myRow' : '')} onClick={() => setSel(i)}>
-          <td><b>{t.symbol}</b> {t.name}</td><td className="right">${t.nav_price.toFixed(2)}</td>
-          <td className="right">{fmtUsd(poolVal(i))}</td><td className="right">{fmtNum(myLp(i), 2)}</td></tr>)}</tbody>
-      </table></div>
-    </div>}
-
-    {tab === 'stake' && <div className="panel defiPanel">
-      <h3>Stake shares</h3>
-      <p className="muted">Stake paper shares you bought. Platform takes 0.25% on stake and unstake, the rest stays with you. Unstaking early costs a penalty, 1% before day 7 falling to 0% at day 30, paid into the grants pool. Points accrue at 1 per $100 staked per day.</p>
-      <div className="tblWrap"><table className="tbl">
-        <thead><tr><th>Stock</th><th className="right">Held</th><th className="right">Staked</th><th>Shares</th><th></th></tr></thead>
-        <tbody>{stocks.map((t, i) => <tr key={t.symbol}>
-          <td><b>{t.symbol}</b><small className="defiSub">${t.nav_price.toFixed(2)}</small></td>
-          <td className="right">{fmtNum(myHeld(i))}</td><td className="right">{fmtNum(myStaked(i))}</td>
-          <td><input className="defiMini" inputMode="decimal" placeholder="0.0" aria-label={'Shares of ' + t.symbol}
-            value={stakeAmounts[i] || ''} onChange={e => setStakeAmounts({ ...stakeAmounts, [i]: e.target.value })} /></td>
-          <td className="right"><span className="defiRow">
-            <button className="btn btnSm" disabled={busy} onClick={() => act.stake(i)}>Stake</button>
-            <button className="btn btnGhost btnSm" disabled={busy} onClick={() => act.stake(i, true)}>Unstake</button>
-          </span></td></tr>)}</tbody>
-      </table></div>
-    </div>}
-
-    {tab === 'vault' && <div className="panel defiPanel">
-      <h3>Paper USD vault</h3>
-      <p className="muted">Park paper USD and earn points at 1 per $200 per day. Platform takes 0.25% on deposit and withdraw, the rest is yours. Withdraw any time, no lockup and no yield in money, points only.</p>
-      <div className="defiForm">
-        <label>Paper USD amount<input inputMode="decimal" value={vaultAmount} onChange={e => setVaultAmount(e.target.value)} /></label>
-        <div className="defiQuote">In vault <b>{fmtUsd(myVault)}</b>
-          <small>wallet paper USD {fmtUsd(myUsd)} · rate 1 pt / $200 / day</small></div>
-        <div className="defiRow">
-          <button className="btn btnAccent" disabled={busy} onClick={() => act.vaultMove(true)}>Deposit to vault</button>
-          <button className="btn btnGhost" disabled={busy} onClick={() => act.vaultMove(false)}>Withdraw</button>
-        </div>
-      </div>
-    </div>}
-
-    {tab === 'points' && <div className="panel defiPanel">
-      <h3>Points leaderboard</h3>
-      <p className="muted">Live from the Base Sepolia contract, sorted by points including pending accrual. Points rank activity in the arena. They do not promise a token, an airdrop, or money.</p>
-      <div className="cols defiRules">
-        <div className="col"><h3>Earn</h3><p>Daily check-in streak 5 to 20 by tier, $0.01 paper fee to platform. Faucet, swaps and adding LP earn no instant points.</p></div>
-        <div className="col"><h3>Accrue daily</h3><p>Staked shares 1 per $100 · LP 1 per $50 · vault 1 per $200.</p></div>
-        <div className="col"><h3>Claim</h3><p>Accrued points bank on any action, or hit Claim accrued points.</p></div>
-      </div>
-      {board.length ? <div className="tblWrap"><table className="tbl">
-        <thead><tr><th>Rank</th><th>Wallet</th><th className="right">Points</th></tr></thead>
-        <tbody>{board.slice(0, 25).map((r, i) => <tr key={r.addr} className={account && r.addr.toLowerCase() === account.toLowerCase() ? 'myRow' : ''}>
-          <td>{i + 1}</td><td><span className="defiAvatar" style={{ background: `hsl(${avatarHue(r.addr)} 55% 45%)` }} aria-hidden="true">{displayName(r.addr).slice(0, 1)}</span><b>{displayName(r.addr)}</b> <span className="mono">{r.addr.slice(0, 6)}…{r.addr.slice(-4)}</span>{account && r.addr.toLowerCase() === account.toLowerCase() ? ' (you)' : ''}</td>
-          <td className="right"><b>{r.pts.toLocaleString()}</b></td></tr>)}</tbody>
-      </table></div> : <p className="muted">No wallets yet. Claim the faucet to open the board.</p>}
-    </div>}
+    {body}
   </section>
 }

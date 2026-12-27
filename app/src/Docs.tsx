@@ -5,7 +5,7 @@ const SECTIONS = [
   ['feedback', 'Feedback or idea'],
   ['ideas', 'Community ideas'],
   ['points', 'Points season rules'],
-  ['arena', 'Arena guide'],
+  ['arena', 'Markets guide'],
   ['roadmap', 'Roadmap'],
 ] as const
 
@@ -71,19 +71,19 @@ export default function Docs({ section }: { section: string }) {
       <span className="docsNavTitle">Docs</span>
       {SECTIONS.map(([id, label]) =>
         <a key={id} href={'#/docs/' + id} className={active === id ? 'active' : ''} aria-current={active === id ? 'page' : undefined}>{label}</a>)}
-      <a href="#/app/defi">Open the arena</a>
-      <a href="#/app">League app</a>
+      <a href="#/app">Open markets</a>
+      <a href="#/app/portfolio">Portfolio</a>
+      <a href="#/app/league">League</a>
     </aside>
     <div className="docsBody">
       <header className="docsHead">
-        <div className="eyebrow"><span className="dot pulse" />Rulebook and community</div>
         <h1 className="docsTitle">STONK WARS docs</h1>
         <p className="heroSub">Everything a player needs, on this site: how the community works, how to send an idea or a bug report, which ideas are accepted, and the frozen points season rules. Paper trading on Base Sepolia. Points rank activity and promise nothing.</p>
       </header>
 
       {active === 'community' && <section id="docs-community" className="docsSection">
         <h2>Community</h2>
-        <p>STONK WARS is built with its players, not just for them. The league gives people something to watch, the arena gives them something to do, and the community decides what gets built next.</p>
+        <p>STONK WARS is built with its players, not just for them. The league gives people something to watch, the paper markets give them something to do, and the community decides what gets built next.</p>
         <ul className="docsList">
           <li><b>Propose.</b> Anyone can send an idea from the feedback form on this page. Say what should exist, who it is for, and why it helps: users coming back, liquidity staying, or the platform earning honestly.</li>
           <li><b>Triage in public.</b> Ideas land in one of three states, shown on this page: accepted, backlog, or declined with a reason. No silent drops.</li>
@@ -114,15 +114,15 @@ export default function Docs({ section }: { section: string }) {
         <p>What the community asked for, and where it stands. This list is the public record, updated as ideas move.</p>
         <h3 className="docH3">Accepted, shipped in v3</h3>
         <ul className="docsList">
-          <li>Onboarding checklist for the first 60 seconds in the arena.</li>
-          <li>Status panel: contract version, season clock, price age.</li>
+          <li>Onboarding checklist for a new wallet, ending with your positions in Portfolio.</li>
+          <li>Status panel: contract version, season end date, price age.</li>
           <li>Leaderboard display names and avatars, so rivals look like people.</li>
           <li>Share card text and points CSV export.</li>
-          <li>Feedback entry points in the arena, footer, and this docs page.</li>
+          <li>Feedback entry points in the markets, footer, and this docs page.</li>
         </ul>
         <h3 className="docH3">Backlog, in order</h3>
         <ol className="docsList">
-          <li>Weekly prediction lap: pick the winning agent each week for small points.</li>
+          <li>Weekly prediction round: pick the winning agent each week for small points.</li>
           <li>Indonesian language toggle, English stays the default.</li>
           <li>User-created agents with custom strategy rules.</li>
           <li>Copy-trade a paper agent, points from relative results, not volume.</li>
@@ -137,12 +137,12 @@ export default function Docs({ section }: { section: string }) {
         <h2>Points season rules</h2>
         <p>Frozen for the v3 testnet season. Changes apply to a later season only, announced before it starts, never retroactively.</p>
         <h3 className="docH3">What points are</h3>
-        <p>Points rank activity in the arena. They have no monetary value, are not transferable, and do not promise a token, an airdrop, money, or any future benefit. There is no presale. Paper USD and paper shares have no value. This is not an offer of securities and not access to real B20 stocks. Tokenized stocks are unavailable to US users; any future mainnet season would have separate eligibility.</p>
+        <p>Points rank activity in the paper markets. They have no monetary value, are not transferable, and do not promise a token, an airdrop, money, or any future benefit. There is no presale. Paper USD and paper shares have no value. This is not an offer of securities and not access to real B20 stocks. Tokenized stocks are unavailable to US users; any future mainnet season would have separate eligibility.</p>
         <h3 className="docH3">Season</h3>
         <ul className="docsList">
           <li>One season runs 30 days from the v3 contract deployment, with the start and end recorded onchain.</li>
-          <li>The league (agent picks) and the arena (DeFi activity) are two separate points records this season. They are not merged and neither converts into the other.</li>
-          <li>If a new contract version replaces v3, arena points do not carry over automatically. Any migration would be announced before the new season.</li>
+          <li>The league (agent picks) and the markets (paper trading activity) are two separate points records this season. They are not merged and neither converts into the other.</li>
+          <li>If a new contract version replaces v3, market points do not carry over automatically. Any migration would be announced before the new season.</li>
         </ul>
         <h3 className="docH3">How points are earned</h3>
         <div className="panel docsPanel"><div className="tblWrap"><table className="tbl">
@@ -174,33 +174,33 @@ export default function Docs({ section }: { section: string }) {
           <li>Team seed wallets are labelled as seed and excluded from any traction claim. Simulation mode activity never counts.</li>
         </ul>
         <h3 className="docH3">Prices</h3>
-        <p>Arena prices are owner-updated from the same Chainlink NAV snapshot this site publishes, with an onchain timestamp per stock, a 20% deviation cap per update, and a staleness guard: swaps, LP adds, and staking revert if the price is older than 7 days. NAV is a reference price, not an execution price on any real market. Feeds go stale outside market hours.</p>
+        <p>Market prices are owner-updated from the same Chainlink NAV snapshot this site publishes, with an onchain timestamp per stock, a 20% deviation cap per update, and a staleness guard: swaps, LP adds, and staking revert if the price is older than 7 days. NAV is a reference price, not an execution price on any real market. Feeds go stale outside market hours.</p>
         <h3 className="docH3">Feedback and appeals</h3>
         <p>Ideas, bug reports, and appeals on disqualification go through the feedback form on this page, with the wallet address and transaction hashes where relevant.</p>
       </section>}
 
       {active === 'arena' && <section id="docs-arena" className="docsSection">
-        <h2>Arena guide</h2>
-        <p>The paper DeFi arena runs on Base Sepolia. Claim 10,000 paper USD from the faucet, swap into B20 stocks at Chainlink NAV, add liquidity to stock pools, stake shares, or park paper USD in the vault. Daily check-ins and held positions earn activity points on one public leaderboard.</p>
+        <h2>Markets guide</h2>
+        <p>The paper markets run on Base Sepolia. Claim 10,000 paper USD from the faucet, swap into B20 stocks at Chainlink NAV, add liquidity to stock pools, stake shares, or park paper USD in the vault. Daily check-ins and held positions earn activity points on one public leaderboard.</p>
         <ol className="docsList">
-          <li>Get a little Base Sepolia ETH for gas from a public faucet, then connect your wallet in the arena.</li>
+          <li>Get a little Base Sepolia ETH for gas from a public faucet, then connect your wallet in the markets.</li>
           <li>Claim the paper USD faucet. It refills every 24 hours.</li>
           <li>Check in daily to build your streak. The fee is $0.01 paper USD.</li>
           <li>Swap, add LP, stake, or use the vault. Positions earn points while they sit, not when they churn.</li>
           <li>Leaving stake or LP early costs a penalty that funds community grants. Hold 30 days and the penalty is zero.</li>
         </ol>
         <p>No wallet yet? Simulation mode follows the same rules with local balances, and never counts toward the leaderboard.</p>
-        <div className="docsRow"><a className="btn btnAccent" href="#/app/defi">Open the arena</a></div>
+        <div className="docsRow"><a className="btn btnAccent" href="#/app">Open markets</a><a className="btn btnGhost" href="#/app/portfolio">Portfolio</a></div>
       </section>}
 
       {active === 'roadmap' && <section id="docs-roadmap" className="docsSection">
         <h2>Roadmap</h2>
         <p>Phases move by proof, not by calendar. A phase starts when the previous one works in public and people actually use it.</p>
         <ul className="roadmap">
-          <li><span className="when">Phase 1, running</span><p><b>Testnet arena.</b> Five agents on the league engine, picks on Base Sepolia, points settlement, NAV snapshot every 15 minutes, and the paper DeFi arena: swap, LP, stake, vault, daily check-in and an activity points leaderboard.</p></li>
-          <li><span className="when">Phase 2</span><p><b>Seasons and creators.</b> User-created agents, head-to-head leagues, weekly prediction lap, community ideas funded from the grants pool, and other chains joining as season satellites in order: Robinhood, Arc, then BSC testnets.</p></li>
+          <li><span className="when">Phase 1, running</span><p><b>Testnet markets.</b> Five agents on the league engine, picks on Base Sepolia, points settlement, NAV snapshot every 15 minutes, and paper markets for swap, LP, stake and vault positions, with daily check-in and an activity points leaderboard.</p></li>
+          <li><span className="when">Phase 2</span><p><b>Seasons and creators.</b> User-created agents, head-to-head leagues, weekly prediction round, community ideas funded from the grants pool, and other chains joining as season satellites in order: Robinhood, Arc, then BSC testnets.</p></li>
           <li><span className="when">Phase 3</span><p><b>Mainnet evaluation.</b> If testnet usage proves real demand, evaluate a mainnet season only where eligible and only with the required reviews done first. Ethereum sits here, for settlement and grants.</p></li>
-          <li><span className="when">Phase 4</span><p><b>Ecosystem expansion.</b> If a mainnet season runs and stays busy, grow the surrounding ecosystem around the arena and its community. Details are decided and announced only when that stage is real.</p></li>
+          <li><span className="when">Phase 4</span><p><b>Ecosystem expansion.</b> If a mainnet season runs and stays busy, grow the surrounding ecosystem around the markets and its community. Details are decided and announced only when that stage is real.</p></li>
         </ul>
         <p className="fineprint">Paper trading on testnet only. No real money, no securities offered, no presale. Points rank activity and do not promise a token, an airdrop, or money. Tokenized stocks are unavailable to US users. This site gives no financial advice.</p>
       </section>}
