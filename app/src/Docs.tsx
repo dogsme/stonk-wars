@@ -7,6 +7,7 @@ const SECTIONS = [
   ['points', 'Points season rules'],
   ['arena', 'Markets guide'],
   ['roadmap', 'Roadmap'],
+  ['status', 'Status'],
 ] as const
 
 type Draft = { kind: string; title: string; detail: string; wallet: string }
@@ -203,6 +204,20 @@ export default function Docs({ section }: { section: string }) {
           <li><span className="when">Phase 4</span><p><b>More markets and chains.</b> If a mainnet season runs and stays busy, add markets and chains around the ones already in use. Details are decided and announced only when that stage is real.</p></li>
         </ul>
         <p className="fineprint">Paper trading on testnet only. No real money, no securities offered, no presale. Points rank activity and do not promise a token, an airdrop, or money. Tokenized stocks are unavailable to US users. This site gives no financial advice.</p>
+      </section>}
+
+      {active === 'status' && <section id="docs-status" className="docsSection">
+        <h2>Status</h2>
+        <p>What is running, and where to check it yourself. Nothing here needs trust in this page. Every contract opens on the explorer.</p>
+        <ul className="docsList">
+          <li><b>Network.</b> Base Sepolia testnet, chain 84532. Paper balances only. No real money moves on this site.</li>
+          <li><b>Markets contract, version 3.</b> <a href="https://sepolia.basescan.org/address/0x8fd947cf1ff03fa5ed72e18e19c091e993d3b880" target="_blank" rel="noreferrer">0x8fd9...b880 on Basescan</a>. Swap, LP, stake, vault, check-in and points live in this one contract.</li>
+          <li><b>League contract.</b> <a href="https://sepolia.basescan.org/address/0x838a19c7D841ffa2F9898212e1a068441f9bF581" target="_blank" rel="noreferrer">0x838a...F581 on Basescan</a>. Picks and season points settle here.</li>
+          <li><b>Prices.</b> Chainlink NAV for Coinbase B20 stocks on Base mainnet, snapshotted every 15 minutes. Each feed keeps its own timestamp, and stale feeds are labelled in the market table. A price older than 7 days pauses swap, LP and stake for that stock.</li>
+          <li><b>Audit.</b> No external audit has been done. The contracts are testnet only, and the source is public on <a href="https://github.com/dogsme/stonk-wars" target="_blank" rel="noreferrer">GitHub</a> for anyone to read.</li>
+          <li><b>Season.</b> Points season runs 30 days from the version 3 deploy. Rules are frozen on the points page of these docs.</li>
+        </ul>
+        <p className="fineprint">Paper trading on testnet only. No real money, no securities offered, no presale. Points rank activity and do not promise a token, an airdrop, or money.</p>
       </section>}
     </div>
   </div>

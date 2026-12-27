@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
-import DeFi, { DEFI_ADDRESS } from './DeFi'
-import Docs from './Docs'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+const DEFI_ADDRESS = (import.meta.env.VITE_DEFI_ADDRESS as string | undefined) || '0x8fd947cf1ff03fa5ed72e18e19c091e993d3b880'
+const DeFi = lazy(() => import('./DeFi'))
+const Docs = lazy(() => import('./Docs'))
 
 type Tok = { symbol: string; name: string; contract_address: string; icon_url?: string; total_supply: number; multiplier: number; nav_price: number; nav_price_updated_at: string }
 type Decision = { t: string; kind: string; text: string }
@@ -163,7 +164,7 @@ function Footer() {
         <div><span>Verify</span>
           {CONTRACT && <a href={`https://sepolia.basescan.org/address/${CONTRACT}`} target="_blank" rel="noreferrer">Season 1 contract</a>}
           <a href="https://github.com/dogsme/stonk-wars" target="_blank" rel="noreferrer">GitHub</a>
-          <a href="#verify">Verification</a></div>
+          <a href="#verify">Verification</a><a href="#/docs/status">Status</a></div>
         <div><span>Follow</span><a href="https://x.com/zeroxaby" target="_blank" rel="noreferrer">X</a><a href="#faq">FAQ</a><a href="#standings">Standings</a></div>
         <div><span>Community</span><a href="#/docs/community">Community</a><a href="#/docs/feedback">Feedback or idea</a><a href="#/docs/ideas">Community ideas</a><a href="#/docs/points">Points season rules</a></div>
       </nav>
@@ -246,6 +247,15 @@ export default function App() {
     : route.startsWith('#/app/league') || route.startsWith('#/app/agents') ? 'league'
     : route.startsWith('#/app/docs') ? 'docs'
     : 'markets'
+  const knownRoute = route === '' || route === '#/' || inDocs || inApp || /^#(standings|agents|markets|how|verify|faq|main)$/.test(route)
+  useEffect(() => {
+    document.title = inDocs ? 'Docs - STONK WARS'
+      : appView === 'portfolio' && inApp ? 'Portfolio - STONK WARS'
+      : appView === 'league' && inApp ? 'League - STONK WARS'
+      : appView === 'asset' && inApp ? (assetSymbol || 'Stock') + ' - STONK WARS'
+      : inApp ? 'Markets - STONK WARS'
+      : 'STONK WARS - Paper stock markets and agent league'
+  }, [route, inApp, inDocs, appView, assetSymbol])
   const seasonEnd = league ? new Date(league.settles_at).toLocaleDateString(undefined, { dateStyle: 'long' }) : ''
 
   async function rpc(data: string) {
@@ -349,9 +359,16 @@ export default function App() {
     <div><b>{fetched ? timeAgo(fetched) : '...'}</b><span>since last NAV refresh</span></div>
   </div>
 
+  if (!knownRoute) {
+    return <><a className="skip" href="#main">Skip to content</a>{topbar}{tapeEl}<main className="wrap" id="main">
+      <section className="block"><h1 style={{ fontSize: 56 }}>Page not found</h1>
+      <p className="muted">That address does not match a page on this site.</p>
+      <p><a className="btn btnAccent" href="#/app">Open markets</a>{' '}<a className="btn btnGhost" href="#/">Home</a></p></section>
+      <Footer /></main></>
+  }
   if (inDocs) {
     return <><a className="skip" href="#main">Skip to content</a>{topbar}<main className="wrap" id="main">
-      <Docs section={route.replace('#/docs', '').replace('/', '')} />
+      <Suspense fallback={skeleton}><Docs section={route.replace('#/docs', '').replace('/', '')} /></Suspense>
       <Footer />
     </main></>
   }
@@ -506,10 +523,10 @@ export default function App() {
     {fetched && <div className="navAsOf">NAV updated {timeAgo(fetched)}, {new Date(fetched).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })}{stale(fetched) && <em>snapshot stale, refresh may be delayed</em>}{toks.length > 0 && <span>{staleCount} of {toks.length} feeds stale</span>}</div>}
     {errEl}
     {loading && skeleton}
-    {!loading && appView === 'markets' && <DeFi toks={toks} account={account} onConnect={connect} view="markets" />}
-    {!loading && appView === 'portfolio' && <DeFi toks={toks} account={account} onConnect={connect} view="portfolio" leaguePick={leaguePick} />}
-    {!loading && appView === 'asset' && <DeFi toks={toks} account={account} onConnect={connect} view="asset" symbol={assetSymbol} />}
-    {!loading && appView === 'docs' && <Docs section="" />}
+    {!loading && appView === 'markets' && <Suspense fallback={skeleton}><DeFi toks={toks} account={account} onConnect={connect} view="markets" /></Suspense>}
+    {!loading && appView === 'portfolio' && <Suspense fallback={skeleton}><DeFi toks={toks} account={account} onConnect={connect} view="portfolio" leaguePick={leaguePick} /></Suspense>}
+    {!loading && appView === 'asset' && <Suspense fallback={skeleton}><DeFi toks={toks} account={account} onConnect={connect} view="asset" symbol={assetSymbol} /></Suspense>}
+    {!loading && appView === 'docs' && <Suspense fallback={skeleton}><Docs section="" /></Suspense>}
     {!loading && appView === 'league' && <>
       <section className="block blockApp">
         <div className="blockHead"><h2>League</h2></div>
