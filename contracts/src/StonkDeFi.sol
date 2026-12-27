@@ -11,8 +11,17 @@ contract StonkDeFi {
     uint8 public constant STOCK_COUNT = 13;
     uint256 public constant FAUCET_AMOUNT = 10_000 ether; // 10,000 paper USD
     uint256 public constant FAUCET_COOLDOWN = 1 days;
-    uint256 public constant CHECKIN_POINTS = 100;
-    uint256 public constant SWAP_FEE_BPS = 30; // 0.30%, paid to the stock pool
+    uint256 public constant CHECKIN_FEE = 0.01 ether; // $0.01 paper USD, to platform
+    uint256 public constant CHECKIN_MIN_GAP = 20 hours; // anti double check-in
+    uint256 public constant CHECKIN_WINDOW = 36 hours; // streak survives within this
+    uint256 public platformFees; // check-in fees + 0.25% transaction fees, paper USD
+    uint256 public grantsPool; // early-exit penalties, paper USD, grant rules only
+    uint256 public constant PLATFORM_FEE_BPS = 25; // 0.25% of every transaction
+    uint256 public constant SWAP_FEE_BPS = 30; // swap total: 0.25% platform + 0.05% LP pool
+    uint256 public constant PENALTY_MAX_BPS = 100; // 1% early-exit penalty
+    uint256 public constant PENALTY_FULL_UNTIL = 7 days;
+    uint256 public constant PENALTY_ZERO_AT = 30 days;
+    uint256 public constant GRANT_CAP = 1_000 ether; // max paper USD per grant
 
     string[13] public symbols;
     uint256[13] public prices; // paper USD per share, 18 decimals
@@ -25,6 +34,9 @@ contract StonkDeFi {
     mapping(address => uint256) public points;
     mapping(address => uint256) public lastFaucet;
     mapping(address => uint256) public lastCheckIn;
+    mapping(address => uint256) public streakDays;
+    mapping(address => mapping(uint8 => uint256)) public stakeSince;
+    mapping(address => mapping(uint8 => uint256)) public lpSince;
     mapping(address => uint256) public lastAccrual;
     // USD value tracked at entry, used only for points accrual rates.
     mapping(address => uint256) public stakeValueUsd;
@@ -39,7 +51,7 @@ contract StonkDeFi {
     bool private locked;
 
     event FaucetClaimed(address indexed user, uint256 amount);
-    event CheckedIn(address indexed user, uint256 pointsAwarded);
+    event CheckedIn(address indexed user, uint256 streakDay, uint256 pointsAwarded, uint256 fee);
     event Swapped(address indexed user, uint8 indexed stock, bool buy, uint256 usdAmount, uint256 stockAmount, uint256 fee);
     event LiquidityAdded(address indexed user, uint8 indexed stock, uint256 usdAmount, uint256 shares);
     event LiquidityRemoved(address indexed user, uint8 indexed stock, uint256 shares, uint256 usdOut, uint256 stockOut);
@@ -49,6 +61,10 @@ contract StonkDeFi {
     event VaultWithdrawn(address indexed user, uint256 amount);
     event PointsClaimed(address indexed user, uint256 amount);
     event PriceUpdated(uint8 indexed stock, uint256 price);
+    event PlatformFee(address indexed user, uint256 amount);
+    event EarlyExitPenalty(address indexed user, uint256 amount);
+    event GrantProposed(uint256 indexed id, address indexed recipient, uint256 amount, uint256 season);
+    event GrantExecuted(uint256 indexed id, address indexed recipient, uint256 amount, uint256 season);
 
     error NotOwner(); error BadStock(); error ZeroAmount(); error Insufficient();
     error Cooldown(); error Locked();
@@ -87,7 +103,15 @@ contract StonkDeFi {
     function pendingPoints(address u) public view returns (uint256) {
         uint256 elapsed = block.timestamp - lastAccrual[u];
         if (elapsed == 0 || lastAccrual[u] == 0) return 0;
-        uint256 weighted = stakeValueUsd[u] / 100 + lpValueUsd[u] / 50 + vaultBalance[u] / 200;
+        uint256 stakeVal; uint256 lpVal;
+        for (uint8 i = 0; i < STOCK_COUNT; i++) {
+            stakeVal += staked[u][i] * prices[i] / 1 ether;
+            if (pools[i].totalShares > 0 && lpShares[u][i] > 0) {
+                uint256 poolVal = pools[i].usdReserve + pools[i].stockReserve * prices[i] / 1 ether;
+                lpVal += poolVal * lpShares[u][i] / pools[i].totalShares;
+            }
+        }
+        uint256 weighted = stakeVal / 100 + lpVal / 50 + vaultBalance[u] / 200;
         return weighted * elapsed / (1 ether * 1 days);
     }
 
@@ -100,6 +124,54 @@ contract StonkDeFi {
 
     function _award(address u, uint256 p) internal { if (p > 0) points[u] += p; }
 
+    /// Platform takes 0.25% of transaction value; the rest stays with the
+    /// user / farmer position. Paper USD accounting on testnet.
+    function _platformFee(address u, uint256 value) internal returns (uint256 fee) {
+        fee = value * PLATFORM_FEE_BPS / 10_000;
+        if (fee > 0) { platformFees += fee; emit PlatformFee(u, fee); }
+    }
+
+    /// Early-exit penalty rate: 1% before day 7, then linear down to 0 at day 30.
+    function penaltyBps(uint256 since) public view returns (uint256) {
+        if (since == 0) return 0;
+        uint256 age = block.timestamp - since;
+        if (age < PENALTY_FULL_UNTIL) return PENALTY_MAX_BPS;
+        if (age >= PENALTY_ZERO_AT) return 0;
+        return PENALTY_MAX_BPS * (PENALTY_ZERO_AT - age) / (PENALTY_ZERO_AT - PENALTY_FULL_UNTIL);
+    }
+
+    function _penalty(address u, uint256 since, uint256 value) internal returns (uint256 pen) {
+        pen = value * penaltyBps(since) / 10_000;
+        if (pen > 0) { grantsPool += pen; emit EarlyExitPenalty(u, pen); }
+    }
+
+    // ---------- grants pool ----------
+    /// Penalties accumulate here, never to the platform. Funds leave only
+    /// through a written grant: capped per grant, named recipient who is
+    /// not the owner, tagged with a season, fully onchain and transparent.
+    struct Grant { address recipient; uint256 amount; uint256 season; bool executed; }
+    Grant[] public grants;
+
+    function proposeGrant(address recipient, uint256 amount, uint256 season) external onlyOwner returns (uint256 id) {
+        if (amount == 0 || amount > GRANT_CAP) revert ZeroAmount();
+        if (recipient == address(0) || recipient == owner) revert Insufficient();
+        id = grants.length;
+        grants.push(Grant(recipient, amount, season, false));
+        emit GrantProposed(id, recipient, amount, season);
+    }
+
+    function executeGrant(uint256 id) external onlyOwner nonReentrant {
+        Grant storage g = grants[id];
+        if (g.executed || g.amount > grantsPool) revert Insufficient();
+        g.executed = true;
+        grantsPool -= g.amount;
+        paperUsd[g.recipient] += g.amount;
+        _register(g.recipient);
+        emit GrantExecuted(id, g.recipient, g.amount, g.season);
+    }
+
+    function grantCount() external view returns (uint256) { return grants.length; }
+
     // ---------- faucet + check-in ----------
     function claimFaucet() external nonReentrant {
         _accrue(msg.sender);
@@ -110,26 +182,66 @@ contract StonkDeFi {
         emit FaucetClaimed(msg.sender, FAUCET_AMOUNT);
     }
 
+    /// Streak tier: days 1-7 = 5, 8-14 = 7, 15-21 = 10, 22-28 = 14, 29+ = 20 cap.
+    function pointsForStreakDay(uint256 day) public pure returns (uint256) {
+        if (day <= 7) return 5;
+        if (day <= 14) return 7;
+        if (day <= 21) return 10;
+        if (day <= 28) return 14;
+        return 20;
+    }
+
+    /// Paid daily check-in. Fee is $0.01 paper USD on testnet, paid to the
+    /// platform, so sybil wallets cost something every day. Streak continues
+    /// when the previous check-in was within 36 hours; later than that the
+    /// streak resets to day 1. Banked points never reset.
     function checkIn() external nonReentrant {
         _accrue(msg.sender);
-        if (lastCheckIn[msg.sender] != 0 && block.timestamp < lastCheckIn[msg.sender] + 1 days) revert Cooldown();
+        uint256 last = lastCheckIn[msg.sender];
+        if (last != 0 && block.timestamp < last + CHECKIN_MIN_GAP) revert Cooldown();
+        if (paperUsd[msg.sender] < CHECKIN_FEE) revert Insufficient();
+        paperUsd[msg.sender] -= CHECKIN_FEE;
+        platformFees += CHECKIN_FEE;
+        uint256 day = (last != 0 && block.timestamp <= last + CHECKIN_WINDOW)
+            ? streakDays[msg.sender] + 1 : 1;
+        streakDays[msg.sender] = day;
         lastCheckIn[msg.sender] = block.timestamp;
-        _award(msg.sender, CHECKIN_POINTS);
-        emit CheckedIn(msg.sender, CHECKIN_POINTS);
+        uint256 pts = pointsForStreakDay(day);
+        _award(msg.sender, pts);
+        emit CheckedIn(msg.sender, day, pts, CHECKIN_FEE);
+    }
+
+    /// Streak state for the UI: current streak, last check-in, points the
+    /// next check-in would earn right now, earliest next check-in time,
+    /// streak expiry time, and the fee.
+    function streakInfo(address u) external view returns (
+        uint256 streak, uint256 last, uint256 nextPoints,
+        uint256 nextAvailableAt, uint256 streakExpiresAt, uint256 fee
+    ) {
+        streak = streakDays[u];
+        last = lastCheckIn[u];
+        uint256 nextDay = (last != 0 && block.timestamp <= last + CHECKIN_WINDOW) ? streak + 1 : 1;
+        nextPoints = pointsForStreakDay(nextDay);
+        nextAvailableAt = last == 0 ? 0 : last + CHECKIN_MIN_GAP;
+        streakExpiresAt = last == 0 ? 0 : last + CHECKIN_WINDOW;
+        fee = CHECKIN_FEE;
     }
 
     // ---------- swap ----------
+    /// Swap fee 0.30% total: 0.25% to the platform, 0.05% to the stock
+    /// pool for LP farmers. The rest goes to the trader.
     function swapBuy(uint8 stock, uint256 usdAmount) external validStock(stock) nonReentrant {
         if (usdAmount == 0) revert ZeroAmount();
         _accrue(msg.sender);
         if (paperUsd[msg.sender] < usdAmount) revert Insufficient();
         uint256 fee = usdAmount * SWAP_FEE_BPS / 10_000;
+        uint256 platformCut = _platformFee(msg.sender, usdAmount);
         uint256 net = usdAmount - fee;
         uint256 shares = net * 1 ether / prices[stock];
         paperUsd[msg.sender] -= usdAmount;
         stockBalance[msg.sender][stock] += shares;
-        pools[stock].usdReserve += fee; // LPs earn swap fees
-        _award(msg.sender, usdAmount / (100 ether)); // 1 pt per $100 swapped
+        pools[stock].usdReserve += fee - platformCut; // LP farmers earn the rest
+        _award(msg.sender, usdAmount / (100 ether));
         emit Swapped(msg.sender, stock, true, usdAmount, shares, fee);
     }
 
@@ -139,37 +251,41 @@ contract StonkDeFi {
         if (stockBalance[msg.sender][stock] < shareAmount) revert Insufficient();
         uint256 gross = shareAmount * prices[stock] / 1 ether;
         uint256 fee = gross * SWAP_FEE_BPS / 10_000;
+        uint256 platformCut = _platformFee(msg.sender, gross);
         stockBalance[msg.sender][stock] -= shareAmount;
         paperUsd[msg.sender] += gross - fee;
-        pools[stock].usdReserve += fee;
+        pools[stock].usdReserve += fee - platformCut;
         _award(msg.sender, gross / (100 ether));
         emit Swapped(msg.sender, stock, false, gross - fee, shareAmount, fee);
     }
 
     // ---------- LP ----------
-    /// Deposit paper USD; half stays as USD reserve, half converts to stock
-    /// reserve at NAV. Shares track your slice of the pool.
+    /// Add paper USD: platform takes 0.25%, the rest enters the pool
+    /// (half USD reserve, half stock reserve at NAV) for the LP farmer.
     function addLiquidity(uint8 stock, uint256 usdAmount) external validStock(stock) nonReentrant {
         if (usdAmount == 0) revert ZeroAmount();
         _accrue(msg.sender);
         if (paperUsd[msg.sender] < usdAmount) revert Insufficient();
+        uint256 net = usdAmount - _platformFee(msg.sender, usdAmount);
         Pool storage pool = pools[stock];
         uint256 poolValue = pool.usdReserve + pool.stockReserve * prices[stock] / 1 ether;
         uint256 shares = (pool.totalShares == 0 || poolValue == 0)
-            ? usdAmount
-            : usdAmount * pool.totalShares / poolValue;
+            ? net : net * pool.totalShares / poolValue;
         if (shares == 0) revert ZeroAmount();
         paperUsd[msg.sender] -= usdAmount;
-        uint256 half = usdAmount / 2;
-        pool.usdReserve += usdAmount - half;
+        uint256 half = net / 2;
+        pool.usdReserve += net - half;
         pool.stockReserve += half * 1 ether / prices[stock];
         pool.totalShares += shares;
+        if (lpShares[msg.sender][stock] == 0) lpSince[msg.sender][stock] = block.timestamp;
         lpShares[msg.sender][stock] += shares;
-        lpValueUsd[msg.sender] += usdAmount;
-        _award(msg.sender, usdAmount / (50 ether)); // 1 pt per $50 added
+        _award(msg.sender, usdAmount / (50 ether));
         emit LiquidityAdded(msg.sender, stock, usdAmount, shares);
     }
 
+    /// Remove LP: platform takes 0.25% of exit value, early-exit penalty
+    /// (1% before day 7, linear to 0 at day 30) goes to the grants pool,
+    /// the rest goes to the LP farmer.
     function removeLiquidity(uint8 stock, uint256 shares) external validStock(stock) nonReentrant {
         if (shares == 0) revert ZeroAmount();
         _accrue(msg.sender);
@@ -180,53 +296,77 @@ contract StonkDeFi {
         pool.usdReserve -= usdOut;
         pool.stockReserve -= stockOut;
         pool.totalShares -= shares;
+        uint256 since = lpSince[msg.sender][stock];
         lpShares[msg.sender][stock] -= shares;
+        if (lpShares[msg.sender][stock] == 0) lpSince[msg.sender][stock] = 0;
         uint256 valueOut = usdOut + stockOut * prices[stock] / 1 ether;
-        lpValueUsd[msg.sender] = lpValueUsd[msg.sender] > valueOut ? lpValueUsd[msg.sender] - valueOut : 0;
+        uint256 deductions = _platformFee(msg.sender, valueOut)
+            + _penalty(msg.sender, since, valueOut);
+        // deductions come out of the USD leg first, then the stock leg
+        if (deductions <= usdOut) { usdOut -= deductions; }
+        else {
+            uint256 rest = deductions - usdOut; usdOut = 0;
+            uint256 stockCut = rest * 1 ether / prices[stock];
+            stockOut = stockOut > stockCut ? stockOut - stockCut : 0;
+        }
         paperUsd[msg.sender] += usdOut;
         stockBalance[msg.sender][stock] += stockOut;
         emit LiquidityRemoved(msg.sender, stock, shares, usdOut, stockOut);
     }
 
     // ---------- stake ----------
+    /// Stake shares: platform takes 0.25% of the staked value, the rest
+    /// (99.75% of shares) is staked for the farmer.
     function stakeStock(uint8 stock, uint256 amount) external validStock(stock) nonReentrant {
         if (amount == 0) revert ZeroAmount();
         _accrue(msg.sender);
         if (stockBalance[msg.sender][stock] < amount) revert Insufficient();
+        uint256 value = amount * prices[stock] / 1 ether;
+        _platformFee(msg.sender, value);
+        uint256 net = amount - amount * PLATFORM_FEE_BPS / 10_000;
         stockBalance[msg.sender][stock] -= amount;
-        staked[msg.sender][stock] += amount;
-        stakeValueUsd[msg.sender] += amount * prices[stock] / 1 ether;
-        emit Staked(msg.sender, stock, amount);
+        if (staked[msg.sender][stock] == 0) stakeSince[msg.sender][stock] = block.timestamp;
+        staked[msg.sender][stock] += net;
+        emit Staked(msg.sender, stock, net);
     }
 
+    /// Unstake: platform 0.25% of exit value, early-exit penalty to the
+    /// grants pool, the rest returns to the farmer.
     function unstakeStock(uint8 stock, uint256 amount) external validStock(stock) nonReentrant {
         if (amount == 0) revert ZeroAmount();
         _accrue(msg.sender);
         if (staked[msg.sender][stock] < amount) revert Insufficient();
+        uint256 value = amount * prices[stock] / 1 ether;
+        uint256 deductions = _platformFee(msg.sender, value)
+            + _penalty(msg.sender, stakeSince[msg.sender][stock], value);
+        uint256 cutShares = deductions * 1 ether / prices[stock];
         staked[msg.sender][stock] -= amount;
-        stockBalance[msg.sender][stock] += amount;
-        uint256 v = amount * prices[stock] / 1 ether;
-        stakeValueUsd[msg.sender] = stakeValueUsd[msg.sender] > v ? stakeValueUsd[msg.sender] - v : 0;
+        if (staked[msg.sender][stock] == 0) stakeSince[msg.sender][stock] = 0;
+        stockBalance[msg.sender][stock] += amount > cutShares ? amount - cutShares : 0;
         emit Unstaked(msg.sender, stock, amount);
     }
 
     // ---------- vault ----------
+    /// Vault deposit: platform 0.25%, the rest is parked for the farmer.
     function vaultDeposit(uint256 amount) external nonReentrant {
         if (amount == 0) revert ZeroAmount();
         _accrue(msg.sender);
         if (paperUsd[msg.sender] < amount) revert Insufficient();
+        uint256 net = amount - _platformFee(msg.sender, amount);
         paperUsd[msg.sender] -= amount;
-        vaultBalance[msg.sender] += amount;
-        emit VaultDeposited(msg.sender, amount);
+        vaultBalance[msg.sender] += net;
+        emit VaultDeposited(msg.sender, net);
     }
 
+    /// Vault withdraw: platform 0.25%, the rest returns to the farmer.
     function vaultWithdraw(uint256 amount) external nonReentrant {
         if (amount == 0) revert ZeroAmount();
         _accrue(msg.sender);
         if (vaultBalance[msg.sender] < amount) revert Insufficient();
+        uint256 net = amount - _platformFee(msg.sender, amount);
         vaultBalance[msg.sender] -= amount;
-        paperUsd[msg.sender] += amount;
-        emit VaultWithdrawn(msg.sender, amount);
+        paperUsd[msg.sender] += net;
+        emit VaultWithdrawn(msg.sender, net);
     }
 
     function claimPoints() external nonReentrant {

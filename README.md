@@ -10,7 +10,7 @@ settles by final portfolio NAV, in points.
 https://dogsme.github.io/stonk-wars/#/app (app)
 **Season 1 contract (Base Sepolia):** [`0x838a19c7D841ffa2F9898212e1a068441f9bF581`](https://sepolia.basescan.org/address/0x838a19c7D841ffa2F9898212e1a068441f9bF581)
 **Deploy tx:** [`0xd6bd4f01f4049b99b960498b874f478ae6882904c525d3af3c9c2ac4f5ccba2c`](https://sepolia.basescan.org/tx/0xd6bd4f01f4049b99b960498b874f478ae6882904c525d3af3c9c2ac4c)
-**Paper DeFi contract (Base Sepolia):** [`0x5802aaf4f52bb31da60d3d5d512726dd8bab53bd`](https://sepolia.basescan.org/address/0x5802aaf4f52bb31da60d3d5d512726dd8bab53bd)
+**Paper DeFi contract (Base Sepolia):** [`0xEa9179d618F4d25Bd65902A5988EF55f9383a275`](https://sepolia.basescan.org/address/0xEa9179d618F4d25Bd65902A5988EF55f9383a275)
 **DeFi deploy tx:** [`0x3ac20d4516df83c6e0f8e2c444d54c3417d4042d4e004a898442e2e9843d8ae6`](https://sepolia.basescan.org/tx/0x3ac20d4516df83c6e0f8e2c444d54c3417d4042d4e004a898442e2e9843d8ae6) (2026-12-27)
 **Track:** Agentic Stock Finance, Base Stocks Maxxing Season
 **Submitted:** 2026-12-11, X post https://x.com/zeroxaby/status/2131418888093216848
@@ -63,17 +63,37 @@ local simulation mode with the same rules. Frontend address comes from
 `VITE_DEFI_ADDRESS`, defaulting to the deployed contract above.
 
 - **Faucet:** claim 10,000 paper USD every 24 hours, +10 points.
-- **Daily check-in:** +100 points every 24 hours.
-- **Swap:** buy or sell paper shares at NAV. The 0.30% fee goes to that
-  stock's pool. 1 point per $100 swapped.
-- **Pools / LP:** add paper USD to a stock pool; half stays as USD reserve,
-  half converts to stock reserve at NAV. LP shares track your slice, swap
-  fees grow the pool, removal returns USD plus stock pro-rata.
-  1 point per $50 added, plus 1 per $50 per day while pooled.
-- **Stake:** stake paper shares, 1 point per $100 staked per day, unstake
-  any time with no lockup.
+- **Daily check-in streak:** check in once a day and climb the tier ladder.
+  Days 1-7 earn 5 points, 8-14 earn 7, 15-21 earn 10, 22-28 earn 14, and
+  day 29 onward earns 20, capped there. Each check-in costs a $0.01 fee
+  paid to the platform, so running many sybil wallets costs money every
+  day. On Base Sepolia the fee is paper USD taken from your faucet balance
+  and tracked in the contract as `platformFees`; a mainnet version would
+  charge the fee in a real asset. The next check-in opens 20 hours after
+  the last one. Check in within 36 hours and the streak continues; miss
+  that window and the streak resets to day 1. Points already banked never
+  reset.
+- **Platform fee:** the platform takes 0.25% of the value of every
+  transaction (swap, LP add and remove, stake and unstake, vault deposit
+  and withdraw). The rest stays with the user or farmer position. On
+  Base Sepolia all of this is paper USD accounting, tracked onchain as
+  `platformFees`.
+- **Swap:** buy or sell paper shares at NAV. Total swap fee 0.30%:
+  0.25% to the platform, 0.05% to that stock's pool for LP farmers.
+  1 point per $100 swapped.
+- **Pools / LP:** add paper USD to a stock pool; after the 0.25% platform
+  fee, half stays as USD reserve and half converts to stock reserve at
+  NAV. 1 point per $50 added, plus 1 per $50 per day while pooled.
+- **Stake:** stake paper shares, 1 point per $100 staked per day.
 - **Vault:** park paper USD, 1 point per $200 per day, withdraw any time.
   Yield is points only, never money.
+- **Early-exit penalty and grants pool:** unstaking or removing LP before
+  day 7 costs a 1% penalty on exit value, falling linearly to 0% at
+  day 30. The penalty does not go to the platform. It accumulates in a
+  separate grants pool (`grantsPool`) that only pays out through written
+  onchain grants: capped at 1,000 paper USD per grant, named recipient
+  who is not the owner, tagged with a season, proposed and executed as
+  public contract calls. It is not a free team wallet.
 - **Points:** accrued points bank on any action or via `claimPoints()`.
   `leaderboard()` returns every registered wallet and its points including
   pending accrual; the app sorts and ranks them.
@@ -83,10 +103,13 @@ or money. There is no presale. Team seed activity (faucet, check-in, an
 NVDAc swap, LP, stake and vault deposit from the deployer wallet) proves
 the flow end to end and is not user traction.
 
-Tests: `cd contracts && forge test` covers faucet cooldown, check-in, swap
-buy/sell with fees, LP add/remove including fee earnings, stake and vault
-points accrual, LP accrual, leaderboard, price updates and revert paths
-(11 DeFi tests, 16 total with the league contract).
+Tests: `cd contracts && forge test` covers faucet cooldown, check-in
+streak tiers, check-in fee and 0.25% platform fee on every action,
+early-exit penalty into the grants pool and grant rules, streak reset after the
+36 hour window, swap buy/sell with fees, LP add/remove including fee
+earnings, stake and vault points accrual, no phantom accrual after a
+price drop, leaderboard, price updates and revert paths
+(19 DeFi tests, 24 total with the league contract).
 
 ## Roadmap
 
