@@ -1,12 +1,14 @@
 # Community ideas
 
+
+Canonical copy lives on the site docs page: https://dogsme.github.io/stonk-wars/#/docs/ideas
 STONK WARS is built in the open and community ideas are part of the
 roadmap, not decoration.
 
 ## How to propose
 
-Open a GitHub Issue with the "Community idea" template:
-https://github.com/dogsme/stonk-wars/issues/new/choose
+Use the feedback form on the docs page of the site:
+https://dogsme.github.io/stonk-wars/#/docs/feedback
 
 Say what should exist, who it is for, and why it helps: users coming
 back, liquidity staying, or the platform earning honestly. Ideas are

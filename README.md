@@ -95,7 +95,8 @@ local simulation mode with the same rules. Frontend address comes from
   through written onchain grants: cap 1,000 paper USD per grant, proposer
   and executor are separate roles, 48 hour timelock, recipient cannot be
   owner, proposer, or executor. Selected community ideas can be funded
-  from it under the same rules. See COMMUNITY-IDEAS.md.
+  from it under the same rules. Community ideas live on the docs page:
+  https://dogsme.github.io/stonk-wars/#/docs/ideas
 - **Prices:** `scripts/update-prices.mjs` pushes the NAV snapshot to the
   contract on a schedule. Each price carries an onchain timestamp, a 20%
   deviation cap per update, and a staleness guard: swaps, LP adds, and
@@ -104,8 +105,10 @@ local simulation mode with the same rules. Frontend address comes from
 - **Points:** held positions accrue daily (LP 1/$50, stake 1/$100, vault
   1/$200 per day) and bank on any action or via `claimPoints()`.
   `leaderboardPage(offset, limit)` serves the board in pages. Frozen
-  season rules, caps, and disqualification policy: POINTS-SEASON-RULES.md.
-  Feedback and ideas: GitHub Issues with the community idea template.
+  season rules, caps, and disqualification policy live on the docs page:
+  https://dogsme.github.io/stonk-wars/#/docs/points
+  Feedback and ideas go through the form on the same docs page:
+  https://dogsme.github.io/stonk-wars/#/docs/feedback
   Security reports: SECURITY.md.
 
 Points rank activity in the arena. They do not promise a token, an airdrop,

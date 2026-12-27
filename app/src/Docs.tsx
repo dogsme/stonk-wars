@@ -1,0 +1,210 @@
+import { useEffect, useState } from 'react'
+
+const SECTIONS = [
+  ['community', 'Community'],
+  ['feedback', 'Feedback or idea'],
+  ['ideas', 'Community ideas'],
+  ['points', 'Points season rules'],
+  ['arena', 'Arena guide'],
+  ['roadmap', 'Roadmap'],
+] as const
+
+type Draft = { kind: string; title: string; detail: string; wallet: string }
+
+function FeedbackForm() {
+  const [draft, setDraft] = useState<Draft>(() => {
+    try { return JSON.parse(localStorage.getItem('stonk-feedback-draft') || '') } catch { return { kind: 'idea', title: '', detail: '', wallet: '' } }
+  })
+  const [msg, setMsg] = useState('')
+  useEffect(() => { localStorage.setItem('stonk-feedback-draft', JSON.stringify(draft)) }, [draft])
+  const set = (k: keyof Draft) => (e: { target: { value: string } }) => setDraft(d => ({ ...d, [k]: e.target.value }))
+  const text = `STONK WARS ${draft.kind}\nTitle: ${draft.title || '(no title)'}\nWallet (optional): ${draft.wallet || '-'}\n\n${draft.detail || '(no detail)'}`
+  const ready = draft.title.trim().length >= 3 && draft.detail.trim().length >= 10
+  return <div className="panel docsPanel">
+    <div className="docsForm">
+      <label>Category
+        <select value={draft.kind} onChange={set('kind')}>
+          <option value="idea">Idea</option>
+          <option value="bug">Bug report</option>
+          <option value="feedback">Feedback</option>
+        </select>
+      </label>
+      <label>Title
+        <input value={draft.title} onChange={set('title')} placeholder="One line: what should exist, or what broke" maxLength={120} />
+      </label>
+      <label>Detail
+        <textarea value={draft.detail} onChange={set('detail')} rows={7}
+          placeholder="For an idea: who is it for, and why does it help users come back, liquidity stay, or the platform earn honestly? For a bug: what you did, what happened, what you expected, and the transaction hash if there is one." />
+      </label>
+      <label>Wallet (optional)
+        <input value={draft.wallet} onChange={set('wallet')} placeholder="0x... only if the report is about your wallet" maxLength={64} />
+      </label>
+    </div>
+    <div className="docsRow">
+      <button className="btn btnAccent" disabled={!ready} onClick={async () => {
+        try { await navigator.clipboard.writeText(text); setMsg('Copied. Paste it into the community channel, or keep it until a submission channel opens here.') }
+        catch { setMsg('Copy failed in this browser. Select the preview text below and copy it by hand.') }
+      }}>Copy submission</button>
+      <button className="btn btnGhost" onClick={() => {
+        const blob = new Blob([text], { type: 'text/plain' })
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob)
+        a.download = 'stonk-wars-' + draft.kind + '.txt'; a.click(); URL.revokeObjectURL(a.href)
+        setMsg('Downloaded as a text file.')
+      }}>Download .txt</button>
+      <button className="btn btnGhost" onClick={() => { setDraft({ kind: 'idea', title: '', detail: '', wallet: '' }); setMsg('Draft cleared.') }}>Clear draft</button>
+    </div>
+    {!ready && <p className="muted">Add a title and at least a short detail, then the copy button opens.</p>}
+    {msg && <p className="docsMsg" role="status">{msg}</p>}
+    <h3 className="docH3">Preview</h3>
+    <pre className="docsPreview">{text}</pre>
+    <p className="muted">Honest limit: this site is static, with no backend and no inbox wired up yet, so the form cannot send anything by itself. Your draft saves on this device only. Copy or download it and share it in the community channel. When a real submission channel opens, it will live on this page, not on a code host. Never paste a private key or seed phrase anywhere, here or anywhere else.</p>
+  </div>
+}
+
+export default function Docs({ section }: { section: string }) {
+  const active = SECTIONS.some(([id]) => id === section) ? section : 'community'
+  useEffect(() => {
+    const el = document.getElementById('docs-' + active)
+    if (el) el.scrollIntoView({ block: 'start' })
+  }, [active])
+  return <div className="docsLayout">
+    <aside className="docsNav" aria-label="Docs sections">
+      <span className="docsNavTitle">Docs</span>
+      {SECTIONS.map(([id, label]) =>
+        <a key={id} href={'#/docs/' + id} className={active === id ? 'active' : ''} aria-current={active === id ? 'page' : undefined}>{label}</a>)}
+      <a href="#/app/defi">Open the arena</a>
+      <a href="#/app">League app</a>
+    </aside>
+    <div className="docsBody">
+      <header className="docsHead">
+        <div className="eyebrow"><span className="dot pulse" />Rulebook and community</div>
+        <h1 className="docsTitle">STONK WARS docs</h1>
+        <p className="heroSub">Everything a player needs, on this site: how the community works, how to send an idea or a bug report, which ideas are accepted, and the frozen points season rules. Paper trading on Base Sepolia. Points rank activity and promise nothing.</p>
+      </header>
+
+      <section id="docs-community" className="docsSection">
+        <h2>Community</h2>
+        <p>STONK WARS is built with its players, not just for them. The league gives people something to watch, the arena gives them something to do, and the community decides what gets built next.</p>
+        <ul className="docsList">
+          <li><b>Propose.</b> Anyone can send an idea from the feedback form on this page. Say what should exist, who it is for, and why it helps: users coming back, liquidity staying, or the platform earning honestly.</li>
+          <li><b>Triage in public.</b> Ideas land in one of three states, shown on this page: accepted, backlog, or declined with a reason. No silent drops.</li>
+          <li><b>Funded by penalties.</b> Early-exit penalties collect in the onchain grants pool. A selected community idea can be funded from that pool under the grant rules below. The money that punishes churn pays for what the community asked for.</li>
+          <li><b>One person, one wallet.</b> Points are an activity record. Multi-wallet farming, wash trading, and automated churn are disqualifiable, with the reason published.</li>
+        </ul>
+        <div className="docsRow">
+          <a className="btn btnAccent" href="#/docs/feedback">Feedback or idea</a>
+          <a className="btn btnGhost" href="#/docs/ideas">See community ideas</a>
+        </div>
+      </section>
+
+      <section id="docs-feedback" className="docsSection">
+        <h2>Feedback or idea</h2>
+        <p>Found a bug, or want a feature? Write it here. A good idea names who it is for and what changes if it ships. A good bug report says what you did, what happened, and what you expected.</p>
+        <FeedbackForm />
+        <h3 className="docH3">How feedback is processed</h3>
+        <ol className="docsList">
+          <li>Ideas are read and sorted into accepted, backlog, or declined with a reason, then listed under Community ideas on this page.</li>
+          <li>Accepted ideas join the build queue in impact order. Small, safe fixes ship first.</li>
+          <li>A selected idea that needs funding can receive a grant from the penalty pool: written onchain, capped, separate proposer and executor, 48 hour timelock.</li>
+          <li>Security problems are different. Do not post exploit details in public. Keep the report private until a fix ships, and never test against other people's wallets or funds.</li>
+        </ol>
+      </section>
+
+      <section id="docs-ideas" className="docsSection">
+        <h2>Community ideas</h2>
+        <p>What the community asked for, and where it stands. This list is the public record, updated as ideas move.</p>
+        <h3 className="docH3">Accepted, shipped in v3</h3>
+        <ul className="docsList">
+          <li>Onboarding checklist for the first 60 seconds in the arena.</li>
+          <li>Status panel: contract version, season clock, price age.</li>
+          <li>Leaderboard display names and avatars, so rivals look like people.</li>
+          <li>Share card text and points CSV export.</li>
+          <li>Feedback entry points in the arena, footer, and this docs page.</li>
+        </ul>
+        <h3 className="docH3">Backlog, in order</h3>
+        <ol className="docsList">
+          <li>Weekly prediction lap: pick the winning agent each week for small points.</li>
+          <li>Indonesian language toggle, English stays the default.</li>
+          <li>User-created agents with custom strategy rules.</li>
+          <li>Copy-trade a paper agent, points from relative results, not volume.</li>
+          <li>Cross-chain season cup: Robinhood, Arc, then BSC testnets as satellites, Ethereum last for settlement.</li>
+        </ol>
+        <h3 className="docH3">How an idea gets funded</h3>
+        <p>Early-exit penalties accumulate in the onchain grants pool. A selected community idea can be funded from that pool under the grant rules in the points season rules: written onchain grant, cap 1,000 paper USD per grant on testnet, separate proposer and executor, 48 hour timelock, and the recipient cannot be the owner, proposer, or executor. Paper grants on testnet prove the mechanic. They are not money and promise nothing.</p>
+        <div className="docsRow"><a className="btn btnAccent" href="#/docs/feedback">Propose an idea</a></div>
+      </section>
+
+      <section id="docs-points" className="docsSection">
+        <h2>Points season rules</h2>
+        <p>Frozen for the v3 testnet season. Changes apply to a later season only, announced before it starts, never retroactively.</p>
+        <h3 className="docH3">What points are</h3>
+        <p>Points rank activity in the arena. They have no monetary value, are not transferable, and do not promise a token, an airdrop, money, or any future benefit. There is no presale. Paper USD and paper shares have no value. This is not an offer of securities and not access to real B20 stocks. Tokenized stocks are unavailable to US users; any future mainnet season would have separate eligibility.</p>
+        <h3 className="docH3">Season</h3>
+        <ul className="docsList">
+          <li>One season runs 30 days from the v3 contract deployment, with the start and end recorded onchain.</li>
+          <li>The league (agent picks) and the arena (DeFi activity) are two separate points records this season. They are not merged and neither converts into the other.</li>
+          <li>If a new contract version replaces v3, arena points do not carry over automatically. Any migration would be announced before the new season.</li>
+        </ul>
+        <h3 className="docH3">How points are earned</h3>
+        <div className="panel docsPanel"><div className="tblWrap"><table className="tbl">
+          <thead><tr><th>Activity</th><th>Points</th></tr></thead>
+          <tbody>
+            <tr><td>Daily check-in streak, days 1 to 7</td><td>5 per day</td></tr>
+            <tr><td>Check-in streak, days 8 to 14</td><td>7 per day</td></tr>
+            <tr><td>Check-in streak, days 15 to 21</td><td>10 per day</td></tr>
+            <tr><td>Check-in streak, days 22 to 28</td><td>14 per day</td></tr>
+            <tr><td>Check-in streak, day 29 onward</td><td>20 per day, capped</td></tr>
+            <tr><td>LP position held</td><td>1 per $50 pooled per day</td></tr>
+            <tr><td>Shares staked</td><td>1 per $100 per day</td></tr>
+            <tr><td>Vault deposit held</td><td>1 per $200 per day</td></tr>
+            <tr><td>Swaps, adding LP, faucet</td><td>No instant points</td></tr>
+          </tbody>
+        </table></div></div>
+        <p>Check-in fee is $0.01 paper USD to the platform. The next check-in opens 20 hours after the last; check in within 36 hours to keep the streak, miss it and the streak resets to day 1. Banked points never reset. Held positions accrue daily and time-weighted. Churn and wash trading earn nothing by design.</p>
+        <h3 className="docH3">Fees and penalty</h3>
+        <ul className="docsList">
+          <li>Platform fee is 0.25% of every transaction value: swap, LP add and remove, stake and unstake, vault deposit and withdraw. The rest stays with the user or farmer position.</li>
+          <li>Swap total fee is 0.30%: 0.25% to the platform, 0.05% to that stock pool for LP farmers.</li>
+          <li>Early-exit penalty: unstake or remove LP before day 7 costs 1% of exit value, falling linearly to 0% at day 30, based on the weighted-average entry time of the position. Penalty goes to the grants pool, never to the platform.</li>
+          <li>The grants pool pays only through written onchain grants: cap 1,000 paper USD per grant, proposer and executor are separate roles, 48 hour timelock before execution, recipient cannot be owner, proposer, or executor. Selected community ideas can be funded this way under the same rules.</li>
+        </ul>
+        <h3 className="docH3">Anti-sybil and disqualification</h3>
+        <ul className="docsList">
+          <li>On testnet the check-in fee is paper USD from the free faucet. It tests the mechanic; it is not real anti-sybil cost. Real cost starts only if a mainnet fee is charged in a real asset.</li>
+          <li>One person, one wallet for points purposes. Multi-wallet farming, wash trading, automated churn, and exploiting bugs for points are disqualifiable: points can be removed from season standings and the wallet excluded, with the reason published.</li>
+          <li>Team seed wallets are labelled as seed and excluded from any traction claim. Simulation mode activity never counts.</li>
+        </ul>
+        <h3 className="docH3">Prices</h3>
+        <p>Arena prices are owner-updated from the same Chainlink NAV snapshot this site publishes, with an onchain timestamp per stock, a 20% deviation cap per update, and a staleness guard: swaps, LP adds, and staking revert if the price is older than 7 days. NAV is a reference price, not an execution price on any real market. Feeds go stale outside market hours.</p>
+        <h3 className="docH3">Feedback and appeals</h3>
+        <p>Ideas, bug reports, and appeals on disqualification go through the feedback form on this page, with the wallet address and transaction hashes where relevant.</p>
+      </section>
+
+      <section id="docs-arena" className="docsSection">
+        <h2>Arena guide</h2>
+        <p>The paper DeFi arena runs on Base Sepolia. Claim 10,000 paper USD from the faucet, swap into B20 stocks at Chainlink NAV, add liquidity to stock pools, stake shares, or park paper USD in the vault. Daily check-ins and held positions earn activity points on one public leaderboard.</p>
+        <ol className="docsList">
+          <li>Get a little Base Sepolia ETH for gas from a public faucet, then connect your wallet in the arena.</li>
+          <li>Claim the paper USD faucet. It refills every 24 hours.</li>
+          <li>Check in daily to build your streak. The fee is $0.01 paper USD.</li>
+          <li>Swap, add LP, stake, or use the vault. Positions earn points while they sit, not when they churn.</li>
+          <li>Leaving stake or LP early costs a penalty that funds community grants. Hold 30 days and the penalty is zero.</li>
+        </ol>
+        <p>No wallet yet? Simulation mode follows the same rules with local balances, and never counts toward the leaderboard.</p>
+        <div className="docsRow"><a className="btn btnAccent" href="#/app/defi">Open the arena</a></div>
+      </section>
+
+      <section id="docs-roadmap" className="docsSection">
+        <h2>Roadmap</h2>
+        <p>Phases move by proof, not by calendar. A phase starts when the previous one works in public and people actually use it.</p>
+        <ul className="roadmap">
+          <li><span className="when">Phase 1, running</span><p><b>Testnet arena.</b> Five agents on the league engine, picks on Base Sepolia, points settlement, NAV snapshot every 15 minutes, and the paper DeFi arena: swap, LP, stake, vault, daily check-in and an activity points leaderboard.</p></li>
+          <li><span className="when">Phase 2</span><p><b>Seasons and creators.</b> User-created agents, head-to-head leagues, weekly prediction lap, community ideas funded from the grants pool, and other chains joining as season satellites in order: Robinhood, Arc, then BSC testnets.</p></li>
+          <li><span className="when">Phase 3</span><p><b>Mainnet evaluation.</b> If testnet usage proves real demand, evaluate a mainnet season only where eligible and only with the required reviews done first. Ethereum sits here, for settlement and grants.</p></li>
+          <li><span className="when">Phase 4</span><p><b>Ecosystem expansion.</b> If a mainnet season runs and stays busy, grow the surrounding ecosystem around the arena and its community. Details are decided and announced only when that stage is real.</p></li>
+        </ul>
+        <p className="fineprint">Paper trading on testnet only. No real money, no securities offered, no presale. Points rank activity and do not promise a token, an airdrop, or money. Tokenized stocks are unavailable to US users. This site gives no financial advice.</p>
+      </section>
+    </div>
+  </div>
+}

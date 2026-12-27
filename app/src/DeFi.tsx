@@ -368,10 +368,10 @@ export default function DeFi({ toks, account, onConnect }: { toks: DeFiTok[]; ac
       return <div className="panel defiPanel"><h3>First 60 seconds · {done}/4 done</h3>
         <ol className="defiChecklist">{steps.map(([label, ok]) =>
           <li key={label} className={ok ? 'done' : ''}>{ok ? 'Done: ' : 'Next: '}{label}</li>)}</ol>
-        <p className="muted">Status: contract v3 on Base Sepolia · season ends {seasonEnd ? new Date(seasonEnd).toLocaleDateString(undefined, { dateStyle: 'medium' }) : 'loading'} · {sym} onchain price updated {priceAt[sel] ? priceAgeH.toFixed(1) + 'h ago' : 'loading'}{priceAgeH > 36 ? ' (stale outside market hours, swaps revert after 7 days without an update)' : ''}. Season rules are frozen in POINTS-SEASON-RULES.md in the repo.</p>
+        <p className="muted">Status: contract v3 on Base Sepolia · season ends {seasonEnd ? new Date(seasonEnd).toLocaleDateString(undefined, { dateStyle: 'medium' }) : 'loading'} · {sym} onchain price updated {priceAt[sel] ? priceAgeH.toFixed(1) + 'h ago' : 'loading'}{priceAgeH > 36 ? ' (stale outside market hours, swaps revert after 7 days without an update)' : ''}. Season rules are frozen on the docs page of this site.</p>
         <div className="defiRow">
-          <a className="btn btnGhost btnSm" href="https://github.com/dogsme/stonk-wars/issues/new/choose" target="_blank" rel="noreferrer">Feedback or idea</a>
-          <a className="btn btnGhost btnSm" href="https://github.com/dogsme/stonk-wars/blob/master/COMMUNITY-IDEAS.md" target="_blank" rel="noreferrer">Community ideas</a>
+          <a className="btn btnGhost btnSm" href="#/docs/feedback">Feedback or idea</a>
+          <a className="btn btnGhost btnSm" href="#/docs/ideas">Community ideas</a><a className="btn btnGhost btnSm" href="#/docs/points">Points season rules</a>
           <button className="btn btnGhost btnSm" onClick={() => {
             const text = `STONK WARS testnet arena: streak day ${myStreak}, ${myPoints} activity points on Base Sepolia. Paper only, points promise nothing. https://dogsme.github.io/stonk-wars/#/app/defi`
             navigator.clipboard?.writeText(text); setMsg('Share card text copied. Post it anywhere, it promises no token.')

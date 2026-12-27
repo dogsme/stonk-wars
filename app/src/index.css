@@ -538,3 +538,36 @@ details[open ] summary::after{content:"-"}
 .defiChecklist li{margin:4px 0;color:#5a6055}
 .defiChecklist li.done{color:#101410;font-weight:700}
 .defiAvatar{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;color:#fff;font-weight:800;margin-right:8px;vertical-align:middle}
+
+/* docs page: rulebook and community, same race programme system */
+.docsLayout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:44px;padding:44px 0 8px;align-items:start}
+.docsNav{position:sticky;top:96px;display:flex;flex-direction:column;border:2px solid var(--ink);background:var(--card);box-shadow:8px 8px 0 var(--paper-2)}
+.docsNavTitle{font-family:var(--display);font-weight:700;font-size:18px;letter-spacing:.1em;text-transform:uppercase;background:var(--ink);color:var(--lime);padding:10px 16px}
+.docsNav a{color:var(--ink-soft);text-decoration:none;font-weight:600;padding:12px 16px;border-top:1px solid var(--line);min-height:44px;display:flex;align-items:center}
+.docsNav a:hover{color:var(--ink);background:var(--paper-2)}
+.docsNav a.active{background:var(--lime);color:var(--ink)}
+.docsBody{min-width:0}
+.docsHead{margin-bottom:12px}
+.docsTitle{font-size:clamp(44px,6vw,72px)}
+.docsSection{padding:34px 0 8px;border-top:3px solid var(--ink);scroll-margin-top:96px}
+.docsSection h2{font-family:var(--display);font-size:40px;line-height:1;text-transform:uppercase;margin:0 0 16px}
+.docsSection p{color:var(--ink-soft);line-height:1.7;max-width:840px}
+.docsList{color:var(--ink-soft);line-height:1.7;max-width:840px;padding-left:22px}
+.docsList li{margin-bottom:10px}
+.docsList b{color:var(--ink)}
+.docsRow{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}
+.docsPanel{margin:20px 0}
+.docsForm{display:grid;gap:16px}
+.docsForm label{display:grid;gap:6px;font-weight:700;color:var(--ink)}
+.docsForm input,.docsForm select,.docsForm textarea{font:inherit;font-weight:400;padding:12px;border:2px solid var(--ink);border-radius:0;background:#fff;color:var(--ink);min-height:48px;width:100%}
+.docsForm textarea{resize:vertical;line-height:1.55}
+.docsMsg{font-weight:700;color:var(--ink)}
+.docsPreview{white-space:pre-wrap;word-break:break-word;background:var(--ink);color:var(--paper);padding:18px;font-family:var(--mono);font-size:13.5px;line-height:1.6;max-width:840px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+@media (max-width:860px){
+  .docsLayout{grid-template-columns:1fr;gap:24px;padding-top:28px}
+  .docsNav{position:static;flex-direction:row;flex-wrap:wrap}
+  .docsNavTitle{width:100%}
+  .docsNav a{border-top:0;border-right:1px solid var(--line);padding:10px 12px}
+  .docsSection h2{font-size:32px}
+}

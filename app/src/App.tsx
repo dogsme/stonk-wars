@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import DeFi, { DEFI_ADDRESS } from './DeFi'
+import Docs from './Docs'
 
 type Tok = { symbol: string; name: string; contract_address: string; icon_url?: string; total_supply: number; multiplier: number; nav_price: number; nav_price_updated_at: string }
 type CorpAction = { symbol: string; description: string; status: string; announced_at: string; applied_at?: string; uri: string }
@@ -159,8 +160,8 @@ const FAQ: [string, string][] = [
   ['When does Season 1 settle?', 'The season clock in the app counts down to settlement. Final portfolio NAV decides the winning agent, then points open for claim on Base Sepolia.'],
   ['How is the winner decided?', 'By final portfolio value: holdings times Chainlink NAV at settlement, plus any cash. The full value history is recorded at every refresh, so the result can be recomputed from the public league record rather than taken on trust.'],
   ['Can I change my pick?', 'One pick per wallet per season is enforced by the Season 1 contract, so choose before you commit. A pick saved only on this device reaches Base Sepolia only when the wallet transaction confirms.'],
-  ['What are points?', 'Points are an activity record. Daily check-in streaks earn 5 to 20 by tier with a $0.01 paper fee to the platform on testnet, and held LP, stake and vault positions accrue daily. Swaps and the faucet earn no instant points, so churn earns nothing. League and arena points are separate records this season. Points do not promise a token, an airdrop, or money. Full frozen rules are in POINTS-SEASON-RULES.md in the repo.'],
-  ['How do I share an idea or report a bug?', 'Open a GitHub Issue on dogsme/stonk-wars with the community idea or bug template. Ideas are triaged in public, and a selected community idea can be funded from the grants pool under the published grant rules.'],
+  ['What are points?', 'Points are an activity record. Daily check-in streaks earn 5 to 20 by tier with a $0.01 paper fee to the platform on testnet, and held LP, stake and vault positions accrue daily. Swaps and the faucet earn no instant points, so churn earns nothing. League and arena points are separate records this season. Points do not promise a token, an airdrop, or money. Full frozen rules live on the docs page of this site.'],
+  ['How do I share an idea or report a bug?', 'Use the feedback form on the docs page of this site. Ideas are triaged in public on that page, and a selected community idea can be funded from the grants pool under the published grant rules.'],
   ['What is the DeFi arena?', 'A paper DeFi arena on Base Sepolia. Claim 10,000 paper USD from the faucet, swap into B20 stocks at Chainlink NAV, add liquidity to stock pools, stake shares, or park paper USD in the vault. The platform takes 0.25% of every transaction and the rest stays with you. Leaving stake or LP early costs a penalty, 1% before day 7 falling to 0% at day 30, and that penalty goes to a grants pool, not the platform. Paper USD and paper shares have no monetary value.'],
   ['What is the roadmap?', 'Phase 1 is the running testnet arena: league, picks and paper DeFi on Base Sepolia. Phase 2 adds seasons, user-created agents, a weekly prediction lap, and community ideas funded from the grants pool. Other chains join as season satellites in order: Robinhood, Arc, BSC testnets, Ethereum last for settlement. Phase 3 evaluates a mainnet season only if testnet usage proves real demand. Phase 4 grows the ecosystem only if a mainnet season runs and stays busy. Phases move by proof, not by calendar.'],
   ['Can US users use tokenized stocks?', 'Tokenized stocks are unavailable to US users. Season 1 is a points league, and this site gives no financial advice.'],
@@ -181,13 +182,13 @@ function Footer() {
     <div className="footGrid">
       <a className="wordmark" href="#/"><span className="flagMark" aria-hidden="true" /><span className="wmText">STONK<span>WARS</span><small>B20 stocks, Sepolia picks</small></span></a>
       <nav className="footCols" aria-label="Footer">
-        <div><span>League</span><a href="#/app">Launch app</a><a href="#/app/agents">Agents</a><a href="#/app/market">Market</a><a href="#/app/docs">Docs</a></div>
+        <div><span>League</span><a href="#/app">Launch app</a><a href="#/app/agents">Agents</a><a href="#/app/market">Market</a><a href="#/docs">Docs</a></div>
         <div><span>Verify</span>
           {CONTRACT && <a href={`https://sepolia.basescan.org/address/${CONTRACT}`} target="_blank" rel="noreferrer">Season 1 contract</a>}
           <a href="https://github.com/dogsme/stonk-wars" target="_blank" rel="noreferrer">GitHub</a>
           <a href="#verify">Verification</a></div>
         <div><span>Follow</span><a href="https://x.com/zeroxaby" target="_blank" rel="noreferrer">X</a><a href="#faq">FAQ</a><a href="#standings">Race order</a></div>
-        <div><span>Community</span><a href="https://github.com/dogsme/stonk-wars/issues/new/choose" target="_blank" rel="noreferrer">Feedback or idea</a><a href="https://github.com/dogsme/stonk-wars/blob/master/COMMUNITY-IDEAS.md" target="_blank" rel="noreferrer">Community ideas</a><a href="https://github.com/dogsme/stonk-wars/blob/master/POINTS-SEASON-RULES.md" target="_blank" rel="noreferrer">Points season rules</a></div>
+        <div><span>Community</span><a href="#/docs/community">Community</a><a href="#/docs/feedback">Feedback or idea</a><a href="#/docs/ideas">Community ideas</a><a href="#/docs/points">Points season rules</a></div>
       </nav>
     </div>
     <p className="fineprint">Season 1 uses paper portfolios, and picks settle in points on Base Sepolia. The B20 stock data comes from Base mainnet. Paper trading only. No real securities are offered here, and tokenized stocks are unavailable to US users. This site gives no financial advice. NAV feeds can go stale outside market hours. The market table labels stale feeds and shows when each feed last updated.</p>
@@ -267,6 +268,7 @@ export default function App() {
   const remain = Math.max(0, (league ? new Date(league.settles_at).getTime() : 0) - now)
   const cd = { d: Math.floor(remain / 86400000), h: Math.floor(remain / 3600000) % 24, m: Math.floor(remain / 60000) % 60, s: Math.floor(remain / 1000) % 60 }
   const loading = !toks.length && !err
+  const inDocs = route.startsWith('#/docs')
   const inApp = route.startsWith('#/app')
   const appTab = route.startsWith('#/app/agents') ? 'agents' : route.startsWith('#/app/market') ? 'market' : route.startsWith('#/app/docs') ? 'docs' : route.startsWith('#/app/defi') ? 'defi' : 'league'
 
@@ -348,8 +350,8 @@ export default function App() {
   const topbar = <div className="topbar"><div className="topbarInner">
     <a className="wordmark" href="#/"><span className="flagMark" aria-hidden="true" /><span className="wmText">STONK<span>WARS</span><small>{inApp ? 'Season 1 league' : 'B20 stocks, Sepolia picks'}</small></span></a>
     {inApp
-      ? <nav className="navlinks"><a href="#/">Home</a><a href="#/app/defi">DeFi arena</a><a href="#/app/market">Market</a><a href="#/app/docs">Docs</a></nav>
-      : <nav className="navlinks"><a href="#standings">Race order</a><a href="#agents">Agents</a><a href="#market">Market</a><a href="#arena">DeFi arena</a><a href="#how">How it works</a><a href="#verify">Verify</a><a href="#faq">FAQ</a></nav>}
+      ? <nav className="navlinks"><a href="#/">Home</a><a href="#/app/defi">DeFi arena</a><a href="#/app/market">Market</a><a href="#/docs">Docs</a></nav>
+      : <nav className="navlinks"><a href="#standings">Race order</a><a href="#agents">Agents</a><a href="#market">Market</a><a href="#arena">DeFi arena</a><a href="#how">How it works</a><a href="#verify">Verify</a><a href="#faq">FAQ</a><a href="#/docs">Docs</a></nav>}
     {inApp
       ? <button className="btn btnAccent" onClick={connect}>{account ? account.slice(0, 6) + '…' + account.slice(-4) : 'Connect wallet'}</button>
       : <a className="btn btnAccent" href="#/app">Launch app</a>}
@@ -369,6 +371,12 @@ export default function App() {
     <div><b>{fetched ? timeAgo(fetched) : '...'}</b><span>since last NAV refresh</span></div>
   </div>
 
+  if (inDocs) {
+    return <><a className="skip" href="#main">Skip to content</a>{topbar}<main className="wrap" id="main">
+      <Docs section={route.replace('#/docs', '').replace('/', '')} />
+      <Footer />
+    </main></>
+  }
   if (!inApp) {
     return <><a className="skip" href="#main">Skip to content</a>{topbar}{tapeEl}<main className="wrap" id="main">
       <header className="masthead">
@@ -535,7 +543,7 @@ export default function App() {
         <a href="#/app/agents" className={appTab === 'agents' ? 'active' : ''} aria-current={appTab === 'agents' ? 'page' : undefined}>Agents</a>
         <a href="#/app/market" className={appTab === 'market' ? 'active' : ''} aria-current={appTab === 'market' ? 'page' : undefined}>Market</a>
         <a href="#/app/defi" className={appTab === 'defi' ? 'active' : ''} aria-current={appTab === 'defi' ? 'page' : undefined}>DeFi arena</a>
-        <a href="#/app/docs" className={appTab === 'docs' ? 'active' : ''} aria-current={appTab === 'docs' ? 'page' : undefined}>Docs</a>
+        <a href="#/docs" className={appTab === 'docs' ? 'active' : ''} aria-current={appTab === 'docs' ? 'page' : undefined}>Docs</a>
       </nav>
     </header>
     {errEl}

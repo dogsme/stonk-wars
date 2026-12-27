@@ -1,5 +1,7 @@
 # STONK WARS points season rules (testnet, frozen for v3)
 
+
+Canonical copy lives on the site docs page: https://dogsme.github.io/stonk-wars/#/docs/points
 These rules govern the paper DeFi arena on Base Sepolia. They are frozen for
 the v3 season. Changes apply to a later season only, announced before it
 starts, never retroactively.
@@ -48,7 +50,7 @@ would have separate eligibility.
 - Grants pool pays only through written onchain grants: cap 1,000 paper
   USD per grant, proposer and executor are separate roles, 48 hour
   timelock before execution, recipient cannot be owner, proposer, or
-  executor. Community ideas selected through GitHub Issues can be funded
+  executor. Selected community ideas can be funded
   this way under the same rules.
 
 ## Anti-sybil and disqualification
@@ -73,6 +75,6 @@ execution price on any real market. Feeds go stale outside market hours.
 
 ## Feedback and appeals
 
-Ideas and bug reports: GitHub Issues on dogsme/stonk-wars. Security
-reports: see SECURITY.md. Appeals on disqualification go through the
-same Issues channel with the wallet address and transaction hashes.
+Ideas, bug reports, and appeals go through the feedback form on the
+docs page of the site: https://dogsme.github.io/stonk-wars/#/docs/feedback
+Security reports: see SECURITY.md.
