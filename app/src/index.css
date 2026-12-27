@@ -47,7 +47,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
 .tapeWrap{display:flex;align-items:stretch;background:var(--lime);border-bottom:2px solid var(--ink);overflow:hidden}
 .tapeLabel{flex:none;background:var(--ink);color:var(--lime);font-family:var(--display);font-weight:700;font-size:16px;letter-spacing:.1em;text-transform:uppercase;display:flex;align-items:center;padding:5px 16px 5px 24px;}
 .tape{overflow:hidden;white-space:nowrap;padding:6px 0}
-.tapeInner{display:inline-block;}
+.tapeInner{display:inline-block;animation:tapeScroll 60s linear infinite}
+.tapeWrap:hover .tapeInner{animation-play-state:paused}
+@keyframes tapeScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.tapeInner{animation:none}}
 .tape span{margin-right:34px;color:var(--ink-soft);font-family:var(--mono);font-size:13px}
 .tape b{color:var(--ink);font-weight:700}
 .tape em{color:var(--down);font-style:normal;font-size:12px;font-weight:700}

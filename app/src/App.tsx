@@ -335,7 +335,7 @@ export default function App() {
       : <a className="btn btnAccent" href="#/app">Open markets</a>}
   </div></div>
   const tapeEl = <div className="tapeWrap"><span className="tapeLabel">NAV tape</span><div className="tape" aria-hidden="true"><div className="tapeInner">
-    {tape.map((t, i) => <span key={i}><b>{t.symbol}</b> ${t.nav_price.toFixed(2)}{stale(t.nav_price_updated_at) && <> <em>STALE</em></>}</span>)}
+    {[...tape, ...tape].map((t, i) => <span key={i}><b>{t.symbol}</b> ${t.nav_price.toFixed(2)}{stale(t.nav_price_updated_at) && <> <em>STALE</em></>}</span>)}
   </div></div></div>
   const errEl = err && <div className="err">{err} <button className="btn btnGhost btnSm" onClick={load}>Retry now</button></div>
   const skeleton = <div className="panel skeletonPanel"><div className="skel skelTitle" /><div className="skel skelChart" />
