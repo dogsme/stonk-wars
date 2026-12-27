@@ -64,8 +64,7 @@ function FeedbackForm() {
 export default function Docs({ section }: { section: string }) {
   const active = SECTIONS.some(([id]) => id === section) ? section : 'community'
   useEffect(() => {
-    const el = document.getElementById('docs-' + active)
-    if (el) el.scrollIntoView({ block: 'start' })
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
   }, [active])
   return <div className="docsLayout">
     <aside className="docsNav" aria-label="Docs sections">
@@ -82,7 +81,7 @@ export default function Docs({ section }: { section: string }) {
         <p className="heroSub">Everything a player needs, on this site: how the community works, how to send an idea or a bug report, which ideas are accepted, and the frozen points season rules. Paper trading on Base Sepolia. Points rank activity and promise nothing.</p>
       </header>
 
-      <section id="docs-community" className="docsSection">
+      {active === 'community' && <section id="docs-community" className="docsSection">
         <h2>Community</h2>
         <p>STONK WARS is built with its players, not just for them. The league gives people something to watch, the arena gives them something to do, and the community decides what gets built next.</p>
         <ul className="docsList">
@@ -95,9 +94,9 @@ export default function Docs({ section }: { section: string }) {
           <a className="btn btnAccent" href="#/docs/feedback">Feedback or idea</a>
           <a className="btn btnGhost" href="#/docs/ideas">See community ideas</a>
         </div>
-      </section>
+      </section>}
 
-      <section id="docs-feedback" className="docsSection">
+      {active === 'feedback' && <section id="docs-feedback" className="docsSection">
         <h2>Feedback or idea</h2>
         <p>Found a bug, or want a feature? Write it here. A good idea names who it is for and what changes if it ships. A good bug report says what you did, what happened, and what you expected.</p>
         <FeedbackForm />
@@ -108,9 +107,9 @@ export default function Docs({ section }: { section: string }) {
           <li>A selected idea that needs funding can receive a grant from the penalty pool: written onchain, capped, separate proposer and executor, 48 hour timelock.</li>
           <li>Security problems are different. Do not post exploit details in public. Keep the report private until a fix ships, and never test against other people's wallets or funds.</li>
         </ol>
-      </section>
+      </section>}
 
-      <section id="docs-ideas" className="docsSection">
+      {active === 'ideas' && <section id="docs-ideas" className="docsSection">
         <h2>Community ideas</h2>
         <p>What the community asked for, and where it stands. This list is the public record, updated as ideas move.</p>
         <h3 className="docH3">Accepted, shipped in v3</h3>
@@ -132,9 +131,9 @@ export default function Docs({ section }: { section: string }) {
         <h3 className="docH3">How an idea gets funded</h3>
         <p>Early-exit penalties accumulate in the onchain grants pool. A selected community idea can be funded from that pool under the grant rules in the points season rules: written onchain grant, cap 1,000 paper USD per grant on testnet, separate proposer and executor, 48 hour timelock, and the recipient cannot be the owner, proposer, or executor. Paper grants on testnet prove the mechanic. They are not money and promise nothing.</p>
         <div className="docsRow"><a className="btn btnAccent" href="#/docs/feedback">Propose an idea</a></div>
-      </section>
+      </section>}
 
-      <section id="docs-points" className="docsSection">
+      {active === 'points' && <section id="docs-points" className="docsSection">
         <h2>Points season rules</h2>
         <p>Frozen for the v3 testnet season. Changes apply to a later season only, announced before it starts, never retroactively.</p>
         <h3 className="docH3">What points are</h3>
@@ -178,9 +177,9 @@ export default function Docs({ section }: { section: string }) {
         <p>Arena prices are owner-updated from the same Chainlink NAV snapshot this site publishes, with an onchain timestamp per stock, a 20% deviation cap per update, and a staleness guard: swaps, LP adds, and staking revert if the price is older than 7 days. NAV is a reference price, not an execution price on any real market. Feeds go stale outside market hours.</p>
         <h3 className="docH3">Feedback and appeals</h3>
         <p>Ideas, bug reports, and appeals on disqualification go through the feedback form on this page, with the wallet address and transaction hashes where relevant.</p>
-      </section>
+      </section>}
 
-      <section id="docs-arena" className="docsSection">
+      {active === 'arena' && <section id="docs-arena" className="docsSection">
         <h2>Arena guide</h2>
         <p>The paper DeFi arena runs on Base Sepolia. Claim 10,000 paper USD from the faucet, swap into B20 stocks at Chainlink NAV, add liquidity to stock pools, stake shares, or park paper USD in the vault. Daily check-ins and held positions earn activity points on one public leaderboard.</p>
         <ol className="docsList">
@@ -192,9 +191,9 @@ export default function Docs({ section }: { section: string }) {
         </ol>
         <p>No wallet yet? Simulation mode follows the same rules with local balances, and never counts toward the leaderboard.</p>
         <div className="docsRow"><a className="btn btnAccent" href="#/app/defi">Open the arena</a></div>
-      </section>
+      </section>}
 
-      <section id="docs-roadmap" className="docsSection">
+      {active === 'roadmap' && <section id="docs-roadmap" className="docsSection">
         <h2>Roadmap</h2>
         <p>Phases move by proof, not by calendar. A phase starts when the previous one works in public and people actually use it.</p>
         <ul className="roadmap">
@@ -204,7 +203,7 @@ export default function Docs({ section }: { section: string }) {
           <li><span className="when">Phase 4</span><p><b>Ecosystem expansion.</b> If a mainnet season runs and stays busy, grow the surrounding ecosystem around the arena and its community. Details are decided and announced only when that stage is real.</p></li>
         </ul>
         <p className="fineprint">Paper trading on testnet only. No real money, no securities offered, no presale. Points rank activity and do not promise a token, an airdrop, or money. Tokenized stocks are unavailable to US users. This site gives no financial advice.</p>
-      </section>
+      </section>}
     </div>
   </div>
 }
