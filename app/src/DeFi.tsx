@@ -69,12 +69,12 @@ const penaltyRate = (since: number) => { if (!since) return 0; const age = (Date
 const streakPoints = (day: number) => day <= 7 ? 5 : day <= 14 ? 7 : day <= 21 ? 10 : day <= 28 ? 14 : 20
 
 export default function DeFi({ toks, account, onConnect, view, symbol, leaguePick }: { toks: DeFiTok[]; account: string; onConnect: () => void; view: 'markets' | 'portfolio' | 'asset'; symbol?: string; leaguePick?: ReactNode }) {
-  const stocks = useMemo(() => ORDER.map(sym => toks.find(t => t.symbol === sym)).filter(Boolean) as DeFiTok[], [toks])
   const [tab, setTab] = useState<'swap' | 'lp' | 'stake'>('swap')
   const [search, setSearch] = useState('')
   const [sortKey, setSortKey] = useState<'stock' | 'nav' | 'pool'>('pool')
   const [sortDir, setSortDir] = useState(-1)
-  const [mode, setMode] = useState<'onchain' | 'sim'>('onchain')
+  const [mode, setMode] = useState<'onchain' | 'sim'>(() => localStorage.getItem('stonk-mode') === 'sim' ? 'sim' : 'onchain')
+  useEffect(() => { localStorage.setItem('stonk-mode', mode) }, [mode])
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const [sel, setSel] = useState(() => { const i = symbol ? ORDER.indexOf(symbol) : -1; return i >= 0 ? i : 9 }) // NVDAc default
@@ -167,7 +167,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
     const days = (now - s.lastAccrual) / 86400000
     let weighted = s.vault / 200
     for (let i = 0; i < ORDER.length; i++) {
-      const px = stocks[i]?.nav_price || 0
+      const px = (toks.find(t => t.symbol === ORDER[i])?.nav_price || 0) || 0
       weighted += ((s.staked[ORDER[i]] || 0) * px) / 100
       const pool = s.pools[ORDER[i]]
       if (pool && pool.shares > 0) weighted += ((pool.usd + pool.stock * px) * (s.lp[ORDER[i]] || 0) / pool.shares) / 50
@@ -181,7 +181,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
     try { const m = fn(s); saveSim(s); setMsg('Paper mode: ' + m) }
     catch (e) { setMsg('Paper mode: ' + ((e as Error)?.message || 'failed')) }
   }
-  const sym = ORDER[sel]; const price = (mode === 'onchain' && chainPrices[sel]) ? chainPrices[sel] : (stocks[sel]?.nav_price || 0)
+  const sym = ORDER[sel]; const price = (mode === 'onchain' && chainPrices[sel]) ? chainPrices[sel] : ((toks.find(t => t.symbol === ORDER[sel])?.nav_price || 0) || 0)
   const priceAgeH = priceAt[sel] ? (Date.now() - priceAt[sel]) / 3600000 : 0
   const simPool = sim.pools[sym] || { usd: 0, stock: 0, shares: 0 }
 
@@ -207,7 +207,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
       })
     },
     swap() {
-      const amt = parseFloat(amount) || 0
+      const amt = parseFloat(String(amount).replace(/,/g, '')) || 0
       if (amt <= 0) { setMsg('Enter an amount above zero.'); return }
       if (mode === 'onchain') {
         const deadline = Math.floor(Date.now() / 1000) + 600
@@ -233,7 +233,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
       })
     },
     addLp() {
-      const amt = parseFloat(lpAmount) || 0
+      const amt = parseFloat(String(lpAmount).replace(/,/g, '')) || 0
       if (amt <= 0) { setMsg('Enter an amount above zero.'); return }
       if (mode === 'onchain') return send(SEL.addLiquidity + word(sel) + word(toWei(lpAmount)), `Add LP ${sym}`)
       simAct(s => {
@@ -267,7 +267,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
     },
     stake(i: number, unstake = false) {
       const s2 = ORDER[i]; const amtStr = stakeAmounts[i] || ''
-      const amt = parseFloat(amtStr) || 0
+      const amt = parseFloat(String(amtStr).replace(/,/g, '')) || 0
       if (amt <= 0) { setMsg('Enter a share amount for ' + s2 + '.'); return }
       if (mode === 'onchain') {
         return send((unstake ? SEL.unstakeStock : SEL.stakeStock) + word(i) + word(toWei(amtStr)),
@@ -276,7 +276,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
       simAct(s => {
         if (unstake) {
           if ((s.staked[s2] || 0) < amt) throw new Error('insufficient staked ' + s2)
-          const px = stocks[i]?.nav_price || 0, value = amt * px
+          const px = (toks.find(t => t.symbol === ORDER[i])?.nav_price || 0) || 0, value = amt * px
           const pen = value * penaltyRate((s.stakeSince || {})[s2] || 0)
           s.platformFees = (s.platformFees || 0) + value * PLATFORM_BPS
           s.grantsPool = (s.grantsPool || 0) + pen
@@ -284,13 +284,13 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
           return `unstaked ${fmtNum(amt)} ${s2} (0.25% platform, ${fmtUsd(pen)} penalty to grants pool)`
         }
         if ((s.held[s2] || 0) < amt) throw new Error('insufficient ' + s2 + ', swap first')
-        s.platformFees = (s.platformFees || 0) + amt * (stocks[i]?.nav_price || 0) * PLATFORM_BPS
+        s.platformFees = (s.platformFees || 0) + amt * ((toks.find(t => t.symbol === ORDER[i])?.nav_price || 0) || 0) * PLATFORM_BPS
         if (!s.staked[s2]) (s.stakeSince = s.stakeSince || {})[s2] = Date.now()
         s.held[s2] -= amt; s.staked[s2] = (s.staked[s2] || 0) + amt * (1 - PLATFORM_BPS); return `staked ${fmtNum(amt * (1 - PLATFORM_BPS))} ${s2} net of 0.25% platform fee`
       })
     },
     vaultMove(deposit: boolean) {
-      const amt = parseFloat(vaultAmount) || 0
+      const amt = parseFloat(String(vaultAmount).replace(/,/g, '')) || 0
       if (amt <= 0) { setMsg('Enter an amount above zero.'); return }
       if (mode === 'onchain') {
         return send((deposit ? SEL.vaultDeposit : SEL.vaultWithdraw) + word(toWei(vaultAmount)),
@@ -318,9 +318,9 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
   const myStaked = (i: number) => mode === 'onchain' ? (staked[i] || 0) : (sim.staked[ORDER[i]] || 0)
   const myLp = (i: number) => mode === 'onchain' ? (lp[i] || 0) : (sim.lp[ORDER[i]] || 0)
   const poolVal = (i: number) => mode === 'onchain'
-    ? (poolUsd[i] || 0) + (poolStock[i] || 0) * (stocks[i]?.nav_price || 0)
-    : ((sim.pools[ORDER[i]]?.usd || 0) + (sim.pools[ORDER[i]]?.stock || 0) * (stocks[i]?.nav_price || 0))
-  const amtNum = parseFloat(amount) || 0
+    ? (poolUsd[i] || 0) + (poolStock[i] || 0) * ((toks.find(t => t.symbol === ORDER[i])?.nav_price || 0) || 0)
+    : ((sim.pools[ORDER[i]]?.usd || 0) + (sim.pools[ORDER[i]]?.stock || 0) * ((toks.find(t => t.symbol === ORDER[i])?.nav_price || 0) || 0))
+  const amtNum = parseFloat(String(amount).replace(/,/g, '')) || 0
   const quote = side === 'buy'
     ? `${fmtNum(price ? amtNum * 0.997 / price : 0)} ${sym} (0.30% fee: 0.25% platform, 0.05% LP pool)`
     : `${fmtUsd(amtNum * price * 0.997)} (0.30% fee: 0.25% platform, 0.05% LP pool)`
@@ -336,7 +336,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
   // ---- derived values for the three views ----
   const showPos = mode === 'sim' || !!account
   const tokAt = (i: number) => toks.find(t => t.symbol === ORDER[i])
-  const navOf = (i: number) => (mode === 'onchain' && chainPrices[i]) ? chainPrices[i] : (tokAt(i)?.nav_price || stocks[i]?.nav_price || 0)
+  const navOf = (i: number) => (mode === 'onchain' && chainPrices[i]) ? chainPrices[i] : (tokAt(i)?.nav_price || (toks.find(t => t.symbol === ORDER[i])?.nav_price || 0) || 0)
   const lpSharesTotal = (i: number) => mode === 'onchain' ? (poolShares[i] || 0) : (sim.pools[ORDER[i]]?.shares || 0)
   const lpValue = (i: number) => { const t = lpSharesTotal(i); return t > 0 ? poolVal(i) * myLp(i) / t : 0 }
   const stakedValue = (i: number) => myStaked(i) * navOf(i)
@@ -362,7 +362,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
     const s2 = ORDER[i]
     if (myLp(i) <= 0) { setMsg('No LP shares in the ' + s2 + ' pool yet.'); return }
     if (mode === 'onchain') return send(SEL.removeLiquidity + word(i) + word(lpWei[i] || 0n), `Remove LP ${s2}`)
-    const px = stocks[i]?.nav_price || 0
+    const px = (toks.find(t => t.symbol === ORDER[i])?.nav_price || 0) || 0
     simAct(s => {
       const pool = s.pools[s2]; const sh = s.lp[s2] || 0
       let usdOut = pool.usd * sh / pool.shares; const stockOut = pool.stock * sh / pool.shares
@@ -382,7 +382,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
     if (mode === 'onchain') return send(SEL.unstakeStock + word(i) + word(stakedWei[i] || 0n), 'Unstake ' + s2)
     const amt = sim.staked[s2] || 0
     simAct(s => {
-      const px = stocks[i]?.nav_price || 0, value = amt * px
+      const px = (toks.find(t => t.symbol === ORDER[i])?.nav_price || 0) || 0, value = amt * px
       const pen = value * penaltyRate((s.stakeSince || {})[s2] || 0)
       s.platformFees = (s.platformFees || 0) + value * PLATFORM_BPS
       s.grantsPool = (s.grantsPool || 0) + pen
@@ -569,7 +569,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
             <div className="defiQuote">You receive about <b>{quote}</b>
               <small>NAV ${price.toFixed(2)} · you hold {fmtNum(myHeld(sel))} {sym} · {fmtUsd(myUsd)} paper USD</small>
               <small>Fee 0.30%. Platform 0.25%, pool 0.05%. Swaps earn no points.</small></div>
-            <button className="btn btnAccent btnBlock" disabled={busy} onClick={act.swap}>
+            <button className="btn btnAccent btnBlock" disabled={busy || pricePaused} onClick={act.swap}>
               {side === 'buy' ? `Buy ${sym}` : `Sell ${sym}`}{mode === 'sim' ? ' (paper)' : ''}</button>
           </div>}
           {tab === 'lp' && <div className="defiForm">
@@ -577,7 +577,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
             <div className="defiQuote">{sym} pool value <b>{fmtUsd(poolVal(sel))}</b>
               <small>your LP shares {fmtNum(myLp(sel), 2)} · value {fmtUsd(lpValue(sel))} · points 1 per $50 per day</small>
               <small>Platform takes 0.25% on add and remove. Early exit penalty: 1% before day 7, 0% at day 30, paid to the grants pool.</small></div>
-            <button className="btn btnAccent btnBlock" disabled={busy} onClick={act.addLp}>Add liquidity{mode === 'sim' ? ' (paper)' : ''}</button>
+            <button className="btn btnAccent btnBlock" disabled={busy || pricePaused} onClick={act.addLp}>Add liquidity{mode === 'sim' ? ' (paper)' : ''}</button>
             <button className="btn btnGhost btnBlock" disabled={busy} onClick={() => removeLpAt(sel)}>Remove all my LP</button>
           </div>}
           {tab === 'stake' && <div className="defiForm">
@@ -586,7 +586,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
               <small>Platform takes 0.25% on stake and unstake. Early exit penalty: 1% before day 7, 0% at day 30, paid to the grants pool.</small></div>
             <label>{sym} shares<input inputMode="decimal" placeholder="0.0" aria-label={'Shares of ' + sym}
               value={stakeAmounts[sel] || ''} onChange={e => setStakeAmounts({ ...stakeAmounts, [sel]: e.target.value })} /></label>
-            <button className="btn btnAccent btnBlock" disabled={busy} onClick={() => act.stake(sel)}>Stake{mode === 'sim' ? ' (paper)' : ''}</button>
+            <button className="btn btnAccent btnBlock" disabled={busy || pricePaused} onClick={() => act.stake(sel)}>Stake{mode === 'sim' ? ' (paper)' : ''}</button>
             <button className="btn btnGhost btnBlock" disabled={busy} onClick={() => act.stake(sel, true)}>Unstake</button>
           </div>}
         </div>

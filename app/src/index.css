@@ -243,7 +243,9 @@ footer::before{content:"";display:block;border-top:1px solid var(--line-strong);
   .hero{grid-template-columns:1fr;gap:40px;padding:44px 0 40px}
   .pipeline{grid-template-columns:1fr 1fr}
   .pipeline i{display:none}
-  .navlinks{display:none}
+  .navlinks{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--ink);border-top:3px solid var(--lime);display:flex;justify-content:space-around;gap:0;padding:0 4px env(safe-area-inset-bottom)}
+  .navlinks a{font-size:15px;padding:8px 4px}
+  body{padding-bottom:56px}
   .topbarInner{gap:16px}
   .topbar .btn{margin-left:auto}
 }
@@ -565,3 +567,8 @@ input:disabled,select:disabled,textarea:disabled{opacity:.55;cursor:not-allowed}
 .err{border:2px solid var(--down);background:var(--card);padding:var(--s3) var(--s4);margin:var(--s4) 0;display:flex;gap:var(--s3);align-items:center;flex-wrap:wrap}
 .tbl td,.tbl th{font-variant-numeric:tabular-nums}
 @media (max-width:640px){input,select,textarea{font-size:16px}}
+
+.skip{border:0;cursor:pointer;font-family:inherit}
+main:focus{outline:none}
+select:focus-visible,textarea:focus-visible{outline:3px solid var(--signal);outline-offset:2px}
+section[id]{scroll-margin-top:84px}

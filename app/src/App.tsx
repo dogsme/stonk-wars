@@ -299,6 +299,8 @@ export default function App() {
     catch (e) { setTx('Wallet connection not completed: ' + ((e as Error)?.message || 'rejected')) }
   }
   async function back(id: number) {
+    if (onchainPick !== null) { setTx('Your pick is already committed on Base Sepolia. One pick per wallet this season.'); return }
+    const prevPick = picked
     setPicked(id); localStorage.setItem('pick', String(id))
     const eth = (window as unknown as { ethereum?: { request: (a: unknown) => Promise<string> } }).ethereum
     if (!eth || !CONTRACT) { setTx('Pick saved on this device. Connect a wallet to commit it on Base Sepolia.'); return }
@@ -311,7 +313,7 @@ export default function App() {
       }
       const h = await eth.request({ method: 'eth_sendTransaction', params: [{ from: acct, to: CONTRACT, data: '0xbdcda79d' + id.toString(16).padStart(64, '0') }] })
       setTx('Pick committed on Base Sepolia: ' + h); setOnchainPick(id)
-    } catch (e) { setTx('Wallet transaction not sent: ' + ((e as Error)?.message || 'rejected')) }
+    } catch (e) { setPicked(prevPick); if (prevPick === null) localStorage.removeItem('pick'); else localStorage.setItem('pick', String(prevPick)); setTx('Wallet transaction not sent, pick unchanged: ' + ((e as Error)?.message || 'rejected')) }
   }
   function copy(text: string, label: string) {
     if (!navigator.clipboard) { setTx('Copy is unavailable in this browser. The text is: ' + text); return }
@@ -360,20 +362,20 @@ export default function App() {
   </div>
 
   if (!knownRoute) {
-    return <><a className="skip" href="#main">Skip to content</a>{topbar}{tapeEl}<main className="wrap" id="main">
+    return <><button type="button" className="skip" onClick={() => document.getElementById('main')?.focus()}>Skip to content</button>{topbar}{tapeEl}<main className="wrap" id="main" tabIndex={-1}>
       <section className="block"><h1 style={{ fontSize: 56 }}>Page not found</h1>
       <p className="muted">That address does not match a page on this site.</p>
       <p><a className="btn btnAccent" href="#/app">Open markets</a>{' '}<a className="btn btnGhost" href="#/">Home</a></p></section>
       <Footer /></main></>
   }
   if (inDocs) {
-    return <><a className="skip" href="#main">Skip to content</a>{topbar}<main className="wrap" id="main">
+    return <><button type="button" className="skip" onClick={() => document.getElementById('main')?.focus()}>Skip to content</button>{topbar}<main className="wrap" id="main" tabIndex={-1}>
       <Suspense fallback={skeleton}><Docs section={route.replace('#/docs', '').replace('/', '')} /></Suspense>
       <Footer />
     </main></>
   }
   if (!inApp) {
-    return <><a className="skip" href="#main">Skip to content</a>{topbar}{tapeEl}<main className="wrap" id="main">
+    return <><button type="button" className="skip" onClick={() => document.getElementById('main')?.focus()}>Skip to content</button>{topbar}{tapeEl}<main className="wrap" id="main" tabIndex={-1}>
       <header className="masthead">
         <h1 className="mastTitle">STONK <span>WARS</span></h1>
         <div className="mastStrap">
@@ -519,7 +521,7 @@ export default function App() {
     </main></>
   }
 
-  return <><a className="skip" href="#main">Skip to content</a>{topbar}{tapeEl}<main className="wrap" id="main">
+  return <><button type="button" className="skip" onClick={() => document.getElementById('main')?.focus()}>Skip to content</button>{topbar}{tapeEl}<main className="wrap" id="main" tabIndex={-1}>
     {fetched && <div className="navAsOf">NAV updated {timeAgo(fetched)}, {new Date(fetched).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })}{stale(fetched) && <em>snapshot stale, refresh may be delayed</em>}{toks.length > 0 && <span>{staleCount} of {toks.length} feeds stale</span>}</div>}
     {errEl}
     {loading && skeleton}
