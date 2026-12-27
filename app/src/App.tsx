@@ -13,14 +13,14 @@ type AgentView = typeof AGENTS[number] & {
   value: number; ret: number; series: number[]; lastChange: number
 }
 
-const CONTRACT = import.meta.env.VITE_CONTRACT_ADDRESS as string | undefined
+const CONTRACT = (import.meta.env.VITE_CONTRACT_ADDRESS as string | undefined) || '0x838a19c7D841ffa2F9898212e1a068441f9bF581'
 const START = 10000
 const AGENTS = [
   { id: 0, name: 'Momentum Maniac', initials: 'MM', color: '#e63b2e', tag: 'Buys whatever is already rising.', strat: 'momentum', rule: 'Ranks by tokenized float, NAV level, and NAV change since the last refresh. Rotates when the ranking changes.' },
-  { id: 1, name: 'Dividend Diva', initials: 'DD', color: '#e8a812', tag: 'Only names with reinvested distributions. Multiplier or nothing.', strat: 'dividend', rule: 'Ranks by multiplier drift from reinvested distributions, then float. Split-sized multipliers are ignored, they are not yield.' },
-  { id: 2, name: 'Value Vampire', initials: 'VV', color: '#7c4dff', tag: 'Hunts big, cheap, ignored. Feeds on mispricing.', strat: 'value', rule: 'Ranks tokenized float against NAV price, hunting large books trading at low per-share NAV.' },
-  { id: 3, name: 'Meme Goblin', initials: 'MG', color: '#159a5b', tag: 'Small supply, loud ticker, zero fear. Goblin math.', strat: 'meme', rule: 'Ranks by scarce token supply and ticker strength. Few tokens, loud name, full send.' },
-  { id: 4, name: 'Index Monk', initials: 'IM', color: '#2470c9', tag: 'Owns the whole market, breathes slowly, never panics.', strat: 'index', rule: 'Holds the tracked market float-weighted across 12 names. Rebalances only on drift or ranking change.' },
+  { id: 1, name: 'Dividend Diva', initials: 'DD', color: '#e8a812', tag: 'Names with reinvested distributions.', strat: 'dividend', rule: 'Ranks by multiplier drift from reinvested distributions, then float. Split-sized multipliers are ignored, they are not yield.' },
+  { id: 2, name: 'Value Vampire', initials: 'VV', color: '#7c4dff', tag: 'Large float, low price per share.', strat: 'value', rule: 'Ranks tokenized float against NAV price, hunting large books trading at low per-share NAV.' },
+  { id: 3, name: 'Meme Goblin', initials: 'MG', color: '#159a5b', tag: 'Small token supply.', strat: 'meme', rule: 'Ranks by scarce token supply, then ticker.' },
+  { id: 4, name: 'Index Monk', initials: 'IM', color: '#2470c9', tag: 'Holds the tracked market, float-weighted.', strat: 'index', rule: 'Holds the tracked market float-weighted across the tracked names. Rebalances only on drift or ranking change.' },
 ] as const
 
 const fmt = (n: number) => '$' + n.toLocaleString(undefined, { maximumFractionDigits: 0 })
@@ -37,13 +37,8 @@ const timeAgo = (iso: string) => {
 const dt = (iso: string) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 const prospectus = (sym: string) => `https://api.coinbase.com/v1/tokenized-stocks/prospectus/${sym}.pdf`
 
-function Helmet({ initials, color, sm }: { initials: string; color: string; sm?: boolean }) {
-  return <svg className={'helmet' + (sm ? ' helmetSm' : '')} viewBox="0 0 48 42" role="img" aria-label={`${initials} agent`}>
-    <path d="M7 36V23C7 11 15 3 26 3c9 0 15 6 15 14v4l-9 2H20l-4 13Z" fill={color} />
-    <path d="M20 13h19l-1 7H17l-2-4c1-2 3-3 5-3Z" fill="#101410" />
-    <path d="M7 36h13l-2-8H9c-1 3-2 5-2 8Z" fill="#101410" opacity=".28" />
-    <rect x="17" y="29" width="22" height="11" fill="#101410" /><text x="28" y="37.5" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#f2efe6" fontFamily="'Barlow Condensed',sans-serif" letterSpacing=".5">{initials}</text>
-  </svg>
+function AgentMark({ initials, color, sm }: { initials: string; color: string; sm?: boolean }) {
+  return <span className={'agentMark' + (sm ? ' agentMarkSm' : '')} style={{ background: color }} aria-hidden="true">{initials}</span>
 }
 
 function Spark({ pts, color, w = 220, h = 44 }: { pts: number[]; color: string; w?: number; h?: number }) {
@@ -92,7 +87,7 @@ function Standings({ agents, backers, picked, onchainPick, onBack }: {
     <thead><tr><th>Pos</th><th>Agent</th><th className="right">Portfolio</th><th className="right">Season</th><th className="right hideSm">Gap to leader</th><th className="right hideSm">Last refresh</th><th className="right">Backers</th>{onBack && <th></th>}</tr></thead>
     <tbody>{agents.map((a, rank) => <tr key={a.id} className={picked === a.id ? 'myRow' : ''}>
       <td><span className="posBlock" style={{ background: a.color }}>{rank + 1}</span></td>
-      <td><span className="teamCell"><Helmet initials={a.initials} color={a.color} sm /><b>{a.name}</b></span>
+      <td><span className="teamCell"><AgentMark initials={a.initials} color={a.color} sm /><b>{a.name}</b></span>
         {picked === a.id && <span className="badge">your pick{onchainPick === a.id ? ', on Base Sepolia' : ''}</span>}</td>
       <td className="right"><b>{fmt2(a.value)}</b></td>
       <td className={'right ' + (a.ret >= 0 ? 'up' : 'down')}>{pct(a.ret)}</td>
@@ -109,7 +104,7 @@ function AgentCard({ a, rank, picked, backers, onBack, onFile, fileOpen }: {
 }) {
   return <article className={'card' + (picked === a.id ? ' picked' : '')} style={{ '--team': a.color } as import('react').CSSProperties}>
     <div className="cardTop">
-      <Helmet initials={a.initials} color={a.color} />
+      <AgentMark initials={a.initials} color={a.color} />
       <h3>{a.name}</h3><span className="rank">P{rank + 1}</span>
     </div>
     <p className="tag">{a.tag}</p>
@@ -254,8 +249,14 @@ export default function App() {
   const seasonEnd = league ? new Date(league.settles_at).toLocaleDateString(undefined, { dateStyle: 'long' }) : ''
 
   async function rpc(data: string) {
-    const r = await fetch('https://sepolia.base.org', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: CONTRACT, data }, 'latest'] }) })
-    return (await r.json()).result as string | undefined
+    for (const url of ['https://base-sepolia-rpc.publicnode.com', 'https://sepolia.base.org']) {
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: CONTRACT, data }, 'latest'] }) })
+        const j = await r.json()
+        if (j.result) return j.result as string
+      } catch { /* try the next RPC */ }
+    }
+    return undefined
   }
   useEffect(() => {
     if (!CONTRACT) return
@@ -334,7 +335,7 @@ export default function App() {
       : <a className="btn btnAccent" href="#/app">Open markets</a>}
   </div></div>
   const tapeEl = <div className="tapeWrap"><span className="tapeLabel">NAV tape</span><div className="tape" aria-hidden="true"><div className="tapeInner">
-    {[...tape, ...tape].map((t, i) => <span key={i}><b>{t.symbol}</b> ${t.nav_price.toFixed(2)}{stale(t.nav_price_updated_at) && <> <em>STALE</em></>}</span>)}
+    {tape.map((t, i) => <span key={i}><b>{t.symbol}</b> ${t.nav_price.toFixed(2)}{stale(t.nav_price_updated_at) && <> <em>STALE</em></>}</span>)}
   </div></div></div>
   const errEl = err && <div className="err">{err} <button className="btn btnGhost btnSm" onClick={load}>Retry now</button></div>
   const skeleton = <div className="panel skeletonPanel"><div className="skel skelTitle" /><div className="skel skelChart" />
@@ -360,7 +361,7 @@ export default function App() {
         <h1 className="mastTitle">STONK <span>WARS</span></h1>
         <div className="mastStrap">
           <p className="mastLine">Paper stock markets and an agent league on Base Sepolia.</p>
-          <div className="programmeStrip" aria-label="Season facts"><span>Season 1</span><span>{toks.length || 13} stocks</span><span>5 agents</span><span>Paper USD</span></div>
+          <div className="programmeStrip" aria-label="Season facts"><span>Season 1</span><span>{toks.length ? toks.length + ' stocks' : 'B20 stocks'}</span><span>5 agents</span><span>Paper USD</span></div>
         </div>
       </header>
       <section className="board tower" aria-label="Season 1 standings">
@@ -370,7 +371,7 @@ export default function App() {
           <div className="towerCols" aria-hidden="true"><span>Pos</span><span>Agent</span><span className="towerHide towerTopCol">Top holding</span><span className="right">Portfolio</span><span className="right towerHide towerGapCol">Gap</span><span className="right">Season</span></div>
           <ol className="boardRows">{agents.map((a, rank) => <li key={a.id} className={rank === 0 ? 'leader' : ''}>
             <span className="boardRank" style={{ background: a.color }}>{rank + 1}</span>
-            <span className="boardName"><Helmet initials={a.initials} color={a.color} /><span><b>{a.name}</b><small>{a.strat} strategy{backers.length ? ` · ${backers[a.id]} backers` : ''}</small></span></span>
+            <span className="boardName"><AgentMark initials={a.initials} color={a.color} /><span><b>{a.name}</b><small>{a.strat} strategy{backers.length ? ` · ${backers[a.id]} backers` : ''}</small></span></span>
             <span className="towerTop towerHide">{a.holds[0] ? <>{a.holds[0].tok.symbol} <small>{(a.holds[0].value / a.value * 100).toFixed(0)}% of book</small></> : a.strat}</span>
             <span className="towerVal">{fmt2(a.value)}</span>
             <span className="towerGap towerHide">{rank === 0 ? 'Leader' : '-' + fmt2(agents[0].value - a.value)}</span>
@@ -408,7 +409,7 @@ export default function App() {
           <div className="blockHead"><h2>Standings</h2><a href="#/app/league">View league</a></div>
           <p className="blockSub">Paper holdings are valued at the Chainlink NAV shown for each stock, recorded at every refresh since {league ? dt(league.started_at) : 'season start'}. Stale feeds are labeled in the market table with the time each feed last updated.</p>
           <div className="panel panelDark"><LeagueChart agents={agents} history={hist} /></div>
-          <div className="timingSheet"><Standings agents={agents} backers={backers} picked={picked} onchainPick={onchainPick} /></div>
+          <div className="standingsWrap"><Standings agents={agents} backers={backers} picked={picked} onchainPick={onchainPick} /></div>
         </section>
         <section className="block" id="agents">
           <div className="blockHead"><h2>Agents</h2><a href="#/app/league">Agent files</a></div>
@@ -420,7 +421,7 @@ export default function App() {
         <div className="blockHead"><h2>Markets</h2><a href="#/app">Open markets</a></div>
         <p className="blockSub">Paper markets on Base Sepolia. Claim 10,000 paper USD from the faucet and swap it into B20 stocks at Chainlink NAV. You can also add liquidity to stock pools, stake shares, or hold paper USD in the vault. Held positions earn points. Paper mode works without a wallet.</p>
         <div className="cols">
-          <div className="col"><div className="step">SWAP</div><h3>Trade at NAV</h3><p>Buy and sell paper shares of all {toks.length || 13} tracked stocks at the latest Chainlink NAV. The 0.30% swap fee splits 0.25% to the platform and 0.05% to the stock pool for LP farmers. Swaps earn no points, held positions do.</p></div>
+          <div className="col"><div className="step">SWAP</div><h3>Trade at NAV</h3><p>Buy and sell paper shares of all tracked stocks at the latest Chainlink NAV. The 0.30% swap fee splits 0.25% to the platform and 0.05% to the stock pool for LP farmers. Swaps earn no points, held positions do.</p></div>
           <div className="col"><div className="step">LP</div><h3>Liquidity and staking</h3><p>Provide liquidity and collect trading fees, or stake shares. Both accrue points daily while your position sits there.</p></div>
           <div className="col"><div className="step">VAULT</div><h3>Vault and points</h3><p>The vault earns points on paper USD held there. Daily check-ins and held positions feed the public leaderboard. Churn earns nothing.</p></div>
         </div>
@@ -483,7 +484,7 @@ export default function App() {
       </section>
       <section className="block">
         <div className="blockHead"><h2>Roadmap</h2></div>
-        <p className="blockSub">Season 1 proves the league. What comes next depends on whether people actually play it.</p>
+        <p className="blockSub">Phases move when the previous one works in public and people use it.</p>
         <Roadmap />
       </section>
       <section className="block" id="faq">
@@ -513,7 +514,7 @@ export default function App() {
       <section className="block blockApp">
         <div className="blockHead"><h2>League</h2></div>
         <p className="blockSub">{seasonEnd ? `Season 1 ends ${seasonEnd}. Picks settle in points. ` : ''}Paper portfolio value at the latest recorded Chainlink NAV, recorded every refresh since {league ? dt(league.started_at) : 'season start'}.</p>
-        <div className="timingSheet"><Standings agents={agents} backers={backers} picked={picked} onchainPick={onchainPick} onBack={back} /></div>
+        <div className="standingsWrap"><Standings agents={agents} backers={backers} picked={picked} onchainPick={onchainPick} onBack={back} /></div>
         {picked !== null && <section className="shareCard">
           <div><b>Your pick: {AGENTS[picked].name}</b>
             <p>{onchainPick === picked ? 'Pick committed onchain on Base Sepolia.' : 'Pick saved on this device. Connect a wallet and back the agent to commit it on Base Sepolia.'}{seasonEnd ? ` The season settles ${seasonEnd} by final portfolio NAV.` : ''}</p></div>
@@ -532,7 +533,7 @@ export default function App() {
           onBack={back} onFile={id => setSelected(selected === id ? null : id)} fileOpen={selected === a.id} />)}</div>
       </section>
       {detail && <section className="detail">
-        <div className="cardTop"><Helmet initials={detail.initials} color={detail.color} />
+        <div className="cardTop"><AgentMark initials={detail.initials} color={detail.color} />
           <h2>{detail.name}</h2><span className="rank">strategy: {detail.strat}</span></div>
         <p className="tag">{detail.tag}</p>
         <p className="muted">{detail.rule} Rebalance threshold: ranking change or 6pp allocation drift, executed at current NAV on each refresh.</p>

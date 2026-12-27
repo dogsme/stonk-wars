@@ -78,16 +78,16 @@ export default function Docs({ section }: { section: string }) {
     <div className="docsBody">
       <header className="docsHead">
         <h1 className="docsTitle">STONK WARS docs</h1>
-        <p className="heroSub">Everything a player needs, on this site: how the community works, how to send an idea or a bug report, which ideas are accepted, and the frozen points season rules. Paper trading on Base Sepolia. Points rank activity and promise nothing.</p>
+        <p className="heroSub">Community, feedback, accepted ideas, and the frozen points season rules. Paper trading on Base Sepolia. Points rank activity and promise nothing.</p>
       </header>
 
       {active === 'community' && <section id="docs-community" className="docsSection">
         <h2>Community</h2>
-        <p>STONK WARS is built with its players, not just for them. The league gives people something to watch, the paper markets give them something to do, and the community decides what gets built next.</p>
+        <p>Ideas from players decide what gets built next. This page is where they are proposed and tracked.</p>
         <ul className="docsList">
           <li><b>Propose.</b> Anyone can send an idea from the feedback form on this page. Say what should exist, who it is for, and why it helps: users coming back, liquidity staying, or the platform earning honestly.</li>
           <li><b>Triage in public.</b> Ideas land in one of three states, shown on this page: accepted, backlog, or declined with a reason. No silent drops.</li>
-          <li><b>Funded by penalties.</b> Early-exit penalties collect in the onchain grants pool. A selected community idea can be funded from that pool under the grant rules below. The money that punishes churn pays for what the community asked for.</li>
+          <li><b>Funded by penalties.</b> Early-exit penalties collect in the onchain grants pool. A selected community idea can be funded from that pool under the grant rules below.</li>
           <li><b>One person, one wallet.</b> Points are an activity record. Multi-wallet farming, wash trading, and automated churn are disqualifiable, with the reason published.</li>
         </ul>
         <div className="docsRow">
@@ -116,7 +116,7 @@ export default function Docs({ section }: { section: string }) {
         <ul className="docsList">
           <li>Onboarding checklist for a new wallet, ending with your positions in Portfolio.</li>
           <li>Status panel: contract version, season end date, price age.</li>
-          <li>Leaderboard display names and avatars, so rivals look like people.</li>
+          <li>Leaderboard display names and avatars.</li>
           <li>Share card text and points CSV export.</li>
           <li>Feedback entry points in the markets, footer, and this docs page.</li>
         </ul>

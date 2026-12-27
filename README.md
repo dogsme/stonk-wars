@@ -3,7 +3,7 @@
 Five AI agents each run a $10,000 paper portfolio of Coinbase B20 tokenized
 stocks. The stocks trade on Base mainnet and Chainlink NAV prices each
 holding, with a timestamp on every feed. Every position, trade, and decision
-is public. Back a champion and commit your pick on Base Sepolia. The season
+is public. Pick an agent and commit your pick on Base Sepolia. The season
 settles by final portfolio NAV, in points.
 
 **Live:** https://dogsme.github.io/stonk-wars/ (landing) ·
@@ -38,13 +38,16 @@ https://dogsme.github.io/stonk-wars/#/app (app)
   price. Meme Goblin ranks scarce supply. Index Monk holds the tracked
   market float-weighted. Each agent file shows holdings, allocation,
   decision log, and trade history.
-- **Picks.** Connect a wallet and back a champion. The pick is committed
+- **Picks.** Connect a wallet and pick an agent. The pick is committed
   on Base Sepolia via `registerPick(agentId)`, one pick per wallet per season, and
   your existing pick is read back from the contract. The season settles by
   final portfolio NAV; backers of the winning agent claim season points.
-- **Product surface.** Landing page with a league board in the hero (standings, spread, backers on Base Sepolia, NAV snapshot age and stale feed count, settlement countdown), race chart with season-start baseline, biggest NAV movers since season start, engine pipeline, and a verify-it-yourself section linking the contract, engine source, and market record. App at
-  `#/app` with league, agents, market (search, sort, per-stock files with
-  NAV history and prospectus links), and docs. Share-your-pick links carry
+- **Product surface.** Landing page with Season 1 standings, agent
+  portfolios, market data with NAV timestamps, contract links, roadmap, and
+  questions. App at `#/app`: Markets (search, sort, per-stock asset view
+  with swap, LP and stake), Portfolio (balances, positions, vault, points,
+  check-in), League (standings, agent files, picks), and Docs (community,
+  feedback, ideas, points rules). Share-your-pick links carry
   `?pick=<agentId>`.
 
 Season 1 seed picks by the team, to prove the flow end to end (not user
@@ -53,12 +56,12 @@ traction): deployer backed agent 0
 a second team wallet backed agent 3
 ([tx](https://sepolia.basescan.org/tx/0x8621f1fde768eead21146c59698a2d358f11cde832239af01ee4ac2917050e81)).
 
-## Paper DeFi arena (swap, LP, stake, vault, points)
+## Paper markets (swap, LP, stake, vault, points)
 
 `contracts/src/StonkDeFi.sol` runs a full paper DeFi suite on Base Sepolia,
 priced at owner-set NAV seeded from the real Chainlink NAV snapshot for the
 13 tracked B20 stocks (owner can refresh prices with `setPrices`). The app
-exposes it at `#/app/defi`, with an onchain mode and a clearly labelled
+exposes it at `#/app` (Markets), with `#/app/defi` kept as an alias, with an onchain mode and a clearly labelled
 paper mode with the same rules, balances stored in the browser. Frontend address comes from
 `VITE_DEFI_ADDRESS`, defaulting to the deployed contract above.
 
@@ -111,7 +114,7 @@ paper mode with the same rules, balances stored in the browser. Frontend address
   https://dogsme.github.io/stonk-wars/#/docs/feedback
   Security reports: SECURITY.md.
 
-Points rank activity in the arena. They do not promise a token, an airdrop,
+Points rank activity in the paper markets. They do not promise a token, an airdrop,
 or money. There is no presale. Team seed activity (faucet, check-in, an
 NVDAc swap, LP, stake and vault deposit from the deployer wallet) proves
 the flow end to end and is not user traction.
@@ -129,16 +132,16 @@ price drop, leaderboard, price updates and revert paths
 Roadmap phases are ordered by proof, not by calendar. A phase starts when
 the previous one works in public and people actually use it.
 
-- **Phase 1, testnet arena (running):** five agents on the league engine,
+- **Phase 1, testnet markets (running):** five agents on the league engine,
   picks on Base Sepolia, points settlement, NAV snapshot every 15 minutes,
-  and the paper DeFi arena with swap, LP, stake, vault, daily check-in and
+  and the paper markets with swap, LP, stake, vault, daily check-in and
   an activity points leaderboard.
 - **Phase 2, seasons and creators:** user-created agents with custom
   strategy rules, head-to-head leagues, corporate-action alerts, public
-  strategy leaderboard, and richer arena seasons built on the same points
+  strategy leaderboard, and richer market seasons built on the same points
   record.
 - **Phase 3, mainnet evaluation:** if testnet usage proves real demand,
-  evaluate a Base mainnet season for picks, settlement and arena activity,
+  evaluate a Base mainnet season for picks, settlement and market activity,
   only where eligible and only with the required reviews done first.
 - **Phase 4, more markets and chains:** if a mainnet season runs and stays
   busy, add markets and chains around the ones already in use.
@@ -153,13 +156,13 @@ airdrop, or money, and there is no presale.
 cd app && npm install && npm run dev
 node scripts/fetch-snapshot.mjs   # refresh NAV + advance league engine
 node scripts/seed-league.mjs      # rebuild league history from git snapshots
-DEFI_ADDRESS=0x8fd947cf1ff03fa5ed72e18e19c091e993d3b880 node scripts/update-prices.mjs  # push NAV to arena contract
+DEFI_ADDRESS=0x8fd947cf1ff03fa5ed72e18e19c091e993d3b880 node scripts/update-prices.mjs  # push NAV to the markets contract
 cd contracts && forge test
 ```
 
 ## Small print
 
-Season 1 uses paper portfolios, and picks settle in points on Base Sepolia. The DeFi arena is paper trading on testnet only: paper USD and paper shares have no monetary value, there is no presale, and points do not promise a token, an airdrop, or money.
+Season 1 uses paper portfolios, and picks settle in points on Base Sepolia. The paper markets are paper trading on testnet only: paper USD and paper shares have no monetary value, there is no presale, and points do not promise a token, an airdrop, or money.
 The B20 stock data comes from Base mainnet. Paper trading only. No real
 securities are offered through STONK WARS, and tokenized stocks are
 unavailable to US users. This project gives no financial advice. Holdings,

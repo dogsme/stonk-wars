@@ -404,7 +404,8 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
   }
   function copyShare() {
     const text = `STONK WARS testnet: streak day ${myStreak}, ${myPoints} activity points on Base Sepolia. Paper only, points promise nothing. https://dogsme.github.io/stonk-wars/#/app/portfolio`
-    navigator.clipboard?.writeText(text); setMsg('Share text copied. It promises no token.')
+    if (!navigator.clipboard) { setMsg('Copy is unavailable in this browser. Share text: ' + text); return }
+    navigator.clipboard.writeText(text).then(() => setMsg('Share text copied.')).catch(() => setMsg('Copy failed. Share text: ' + text))
   }
 
   const sortBy = (k: 'stock' | 'nav' | 'pool') => {
@@ -449,7 +450,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
       <tbody>{board.slice(0, 25).map((r, i) => <tr key={r.addr} className={account && r.addr.toLowerCase() === account.toLowerCase() ? 'myRow' : ''}>
         <td>{i + 1}</td><td><span className="defiAvatar" style={{ background: `hsl(${avatarHue(r.addr)} 55% 45%)` }} aria-hidden="true">{displayName(r.addr).slice(0, 1)}</span><b>{displayName(r.addr)}</b> <span className="mono">{r.addr.slice(0, 6)}…{r.addr.slice(-4)}</span>{account && r.addr.toLowerCase() === account.toLowerCase() ? ' (you)' : ''}</td>
         <td className="right"><b>{r.pts.toLocaleString()}</b></td></tr>)}</tbody>
-    </table></div> : <p className="muted">No wallets yet. Claim the faucet to open the board.</p>}
+    </table></div> : <p className="muted">No wallets on the board yet.</p>}
   </div>
 
   let body: ReactNode = null
@@ -461,7 +462,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
         <div><b>{fmtUsd(totalPools)}</b><span>Total in pools (paper USD)</span></div>
         <div><b>{showPos ? fmtUsd(totalStakedValue) : dash}</b><span>Your staked value (paper USD)</span></div>
         <div><b>{showPos ? fmtUsd(myVault) : dash}</b><span>Your vault (paper USD)</span></div>
-        <div><b>{pointsIssued.toLocaleString()}</b><span>Points issued</span></div>
+        <div><b>{pointsIssued.toLocaleString()}</b><span>Points on leaderboard</span></div>
       </div>
       {showPos ? <div className="posStrip">
         <span><small>Balance</small><b>{fmtUsd(myUsd)}</b></span>
