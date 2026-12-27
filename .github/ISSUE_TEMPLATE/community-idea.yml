@@ -1,0 +1,24 @@
+name: Community idea
+description: Propose a feature, season event, or improvement for STONK WARS
+title: "idea: "
+labels: ["community-idea"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What should exist, and who is it for?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it helps
+      description: Does it bring users back, keep liquidity, or help the platform earn honestly?
+    validations:
+      required: true
+  - type: input
+    id: wallet
+    attributes:
+      label: Wallet (optional)
+      description: Only if you want credit or a possible community grant. Never share a private key.

@@ -10,8 +10,8 @@ settles by final portfolio NAV, in points.
 https://dogsme.github.io/stonk-wars/#/app (app)
 **Season 1 contract (Base Sepolia):** [`0x838a19c7D841ffa2F9898212e1a068441f9bF581`](https://sepolia.basescan.org/address/0x838a19c7D841ffa2F9898212e1a068441f9bF581)
 **Deploy tx:** [`0xd6bd4f01f4049b99b960498b874f478ae6882904c525d3af3c9c2ac4f5ccba2c`](https://sepolia.basescan.org/tx/0xd6bd4f01f4049b99b960498b874f478ae6882904c525d3af3c9c2ac4c)
-**Paper DeFi contract (Base Sepolia):** [`0xEa9179d618F4d25Bd65902A5988EF55f9383a275`](https://sepolia.basescan.org/address/0xEa9179d618F4d25Bd65902A5988EF55f9383a275)
-**DeFi deploy tx:** [`0x3ac20d4516df83c6e0f8e2c444d54c3417d4042d4e004a898442e2e9843d8ae6`](https://sepolia.basescan.org/tx/0x3ac20d4516df83c6e0f8e2c444d54c3417d4042d4e004a898442e2e9843d8ae6) (2026-12-27)
+**Paper DeFi contract v3 (Base Sepolia):** [`0x8fd947cf1ff03fa5ed72e18e19c091e993d3b880`](https://sepolia.basescan.org/address/0x8fd947cf1ff03fa5ed72e18e19c091e993d3b880)
+**DeFi v3 deploy tx:** [`0xc954ce0f5cddd87f35846274a35743e55f4ccbe0424c53ebf29c9583ce7e9e47`](https://sepolia.basescan.org/tx/0xc954ce0f5cddd87f35846274a35743e55f4ccbe0424c53ebf29c9583ce7e9e47) (2026-12-27)
 **Track:** Agentic Stock Finance, Base Stocks Maxxing Season
 **Submitted:** 2026-12-11, X post https://x.com/zeroxaby/status/2131418888093216848
 
@@ -62,14 +62,14 @@ exposes it at `#/app/defi`, with an onchain mode and a clearly labelled
 local simulation mode with the same rules. Frontend address comes from
 `VITE_DEFI_ADDRESS`, defaulting to the deployed contract above.
 
-- **Faucet:** claim 10,000 paper USD every 24 hours, +10 points.
+- **Faucet:** claim 10,000 paper USD every 24 hours. The faucet earns no points.
 - **Daily check-in streak:** check in once a day and climb the tier ladder.
   Days 1-7 earn 5 points, 8-14 earn 7, 15-21 earn 10, 22-28 earn 14, and
   day 29 onward earns 20, capped there. Each check-in costs a $0.01 fee
-  paid to the platform, so running many sybil wallets costs money every
-  day. On Base Sepolia the fee is paper USD taken from your faucet balance
-  and tracked in the contract as `platformFees`; a mainnet version would
-  charge the fee in a real asset. The next check-in opens 20 hours after
+  paid to the platform. On Base Sepolia the fee is paper USD from the free
+  faucet, so it tests the mechanic only and is not real anti-sybil cost;
+  multi-wallet farming is disqualifiable under POINTS-SEASON-RULES.md. A
+  mainnet version would charge the fee in a real asset. The next check-in opens 20 hours after
   the last one. Check in within 36 hours and the streak continues; miss
   that window and the streak resets to day 1. Points already banked never
   reset.
@@ -78,25 +78,35 @@ local simulation mode with the same rules. Frontend address comes from
   and withdraw). The rest stays with the user or farmer position. On
   Base Sepolia all of this is paper USD accounting, tracked onchain as
   `platformFees`.
-- **Swap:** buy or sell paper shares at NAV. Total swap fee 0.30%:
-  0.25% to the platform, 0.05% to that stock's pool for LP farmers.
-  1 point per $100 swapped.
+- **Swap:** buy or sell paper shares at the onchain NAV price, with
+  minOut and deadline protection. Total swap fee 0.30%: 0.25% to the
+  platform, 0.05% to that stock's pool for LP farmers. Swaps earn no
+  points, so wash trading earns nothing.
 - **Pools / LP:** add paper USD to a stock pool; after the 0.25% platform
   fee, half stays as USD reserve and half converts to stock reserve at
-  NAV. 1 point per $50 added, plus 1 per $50 per day while pooled.
+  NAV. LP points accrue 1 per $50 per day while pooled, never instantly.
 - **Stake:** stake paper shares, 1 point per $100 staked per day.
 - **Vault:** park paper USD, 1 point per $200 per day, withdraw any time.
   Yield is points only, never money.
 - **Early-exit penalty and grants pool:** unstaking or removing LP before
   day 7 costs a 1% penalty on exit value, falling linearly to 0% at
-  day 30. The penalty does not go to the platform. It accumulates in a
-  separate grants pool (`grantsPool`) that only pays out through written
-  onchain grants: capped at 1,000 paper USD per grant, named recipient
-  who is not the owner, tagged with a season, proposed and executed as
-  public contract calls. It is not a free team wallet.
-- **Points:** accrued points bank on any action or via `claimPoints()`.
-  `leaderboard()` returns every registered wallet and its points including
-  pending accrual; the app sorts and ranks them.
+  day 30, based on weighted-average entry time so old dust cannot age a
+  new position. The penalty goes to a separate grants pool that only pays
+  through written onchain grants: cap 1,000 paper USD per grant, proposer
+  and executor are separate roles, 48 hour timelock, recipient cannot be
+  owner, proposer, or executor. Selected community ideas can be funded
+  from it under the same rules. See COMMUNITY-IDEAS.md.
+- **Prices:** `scripts/update-prices.mjs` pushes the NAV snapshot to the
+  contract on a schedule. Each price carries an onchain timestamp, a 20%
+  deviation cap per update, and a staleness guard: swaps, LP adds, and
+  staking revert if a price is older than 7 days. The UI quotes from the
+  onchain price and warns when it is over 36 hours old.
+- **Points:** held positions accrue daily (LP 1/$50, stake 1/$100, vault
+  1/$200 per day) and bank on any action or via `claimPoints()`.
+  `leaderboardPage(offset, limit)` serves the board in pages. Frozen
+  season rules, caps, and disqualification policy: POINTS-SEASON-RULES.md.
+  Feedback and ideas: GitHub Issues with the community idea template.
+  Security reports: SECURITY.md.
 
 Points rank activity in the arena. They do not promise a token, an airdrop,
 or money. There is no presale. Team seed activity (faucet, check-in, an
@@ -109,7 +119,7 @@ early-exit penalty into the grants pool and grant rules, streak reset after the
 36 hour window, swap buy/sell with fees, LP add/remove including fee
 earnings, stake and vault points accrual, no phantom accrual after a
 price drop, leaderboard, price updates and revert paths
-(19 DeFi tests, 24 total with the league contract).
+(23 DeFi tests, 28 total with the league contract, including churn-farm, dust-penalty, price-guard, grants timelock, and pagination tests).
 
 ## Roadmap
 
@@ -140,6 +150,7 @@ airdrop, or money, and there is no presale.
 cd app && npm install && npm run dev
 node scripts/fetch-snapshot.mjs   # refresh NAV + advance league engine
 node scripts/seed-league.mjs      # rebuild league history from git snapshots
+DEFI_ADDRESS=0x8fd947cf1ff03fa5ed72e18e19c091e993d3b880 node scripts/update-prices.mjs  # push NAV to arena contract
 cd contracts && forge test
 ```
 

@@ -7,6 +7,15 @@ pragma solidity ^0.8.24;
 /// stake, vault and points. No real money, no securities, no presale.
 /// Points rank activity only; they do not promise a token or money.
 contract StonkDeFi {
+    uint256 public constant VERSION = 3;
+    uint256 public immutable seasonStart;
+    uint256 public constant SEASON_LENGTH = 30 days;
+    uint256 public constant MAX_PRICE_AGE = 7 days; // swap/LP/stake revert beyond this
+    uint256 public constant PRICE_WARN_AGE = 36 hours; // UI warning threshold
+    uint256 public constant MAX_DEVIATION_BPS = 2_000; // setPrices move cap 20%
+    uint256 public constant GRANT_TIMELOCK = 48 hours;
+    address public grantProposer;
+    address public grantExecutor;
     address public immutable owner;
     uint8 public constant STOCK_COUNT = 13;
     uint256 public constant FAUCET_AMOUNT = 10_000 ether; // 10,000 paper USD
@@ -25,6 +34,7 @@ contract StonkDeFi {
 
     string[13] public symbols;
     uint256[13] public prices; // paper USD per share, 18 decimals
+    uint256[13] public pricesUpdatedAt;
 
     mapping(address => uint256) public paperUsd;
     mapping(address => mapping(uint8 => uint256)) public stockBalance;
@@ -67,7 +77,8 @@ contract StonkDeFi {
     event GrantExecuted(uint256 indexed id, address indexed recipient, uint256 amount, uint256 season);
 
     error NotOwner(); error BadStock(); error ZeroAmount(); error Insufficient();
-    error Cooldown(); error Locked();
+    error Cooldown(); error Locked(); error PriceStale(); error DeviationTooLarge();
+    error Slippage(); error Expired(); error NotProposer(); error NotExecutor(); error Timelock();
 
     modifier onlyOwner() { if (msg.sender != owner) revert NotOwner(); _; }
     modifier validStock(uint8 s) { if (s >= STOCK_COUNT) revert BadStock(); _; }
@@ -75,21 +86,43 @@ contract StonkDeFi {
 
     constructor(string[13] memory symbols_, uint256[13] memory prices_) {
         owner = msg.sender;
+        grantProposer = msg.sender;
+        seasonStart = block.timestamp;
         symbols = symbols_;
-        prices = prices_;
+        for (uint8 i = 0; i < STOCK_COUNT; i++) {
+            if (prices_[i] == 0) revert ZeroAmount();
+            prices[i] = prices_[i];
+            pricesUpdatedAt[i] = block.timestamp;
+        }
+    }
+
+    function seasonEndsAt() external view returns (uint256) { return seasonStart + SEASON_LENGTH; }
+
+    function _checkDeviation(uint8 stock, uint256 price) internal view {
+        uint256 old = prices[stock];
+        uint256 diff = price > old ? price - old : old - price;
+        if (diff * 10_000 > old * MAX_DEVIATION_BPS) revert DeviationTooLarge();
+    }
+
+    function _requireFresh(uint8 stock) internal view {
+        if (block.timestamp > pricesUpdatedAt[stock] + MAX_PRICE_AGE) revert PriceStale();
     }
 
     // ---------- admin ----------
     function setPrice(uint8 stock, uint256 price) external onlyOwner validStock(stock) {
         if (price == 0) revert ZeroAmount();
+        _checkDeviation(stock, price);
         prices[stock] = price;
+        pricesUpdatedAt[stock] = block.timestamp;
         emit PriceUpdated(stock, price);
     }
 
     function setPrices(uint256[13] calldata prices_) external onlyOwner {
         for (uint8 i = 0; i < STOCK_COUNT; i++) {
             if (prices_[i] == 0) revert ZeroAmount();
+            _checkDeviation(i, prices_[i]);
             prices[i] = prices_[i];
+            pricesUpdatedAt[i] = block.timestamp;
             emit PriceUpdated(i, prices_[i]);
         }
     }
@@ -149,19 +182,30 @@ contract StonkDeFi {
     /// Penalties accumulate here, never to the platform. Funds leave only
     /// through a written grant: capped per grant, named recipient who is
     /// not the owner, tagged with a season, fully onchain and transparent.
-    struct Grant { address recipient; uint256 amount; uint256 season; bool executed; }
+    struct Grant { address recipient; uint256 amount; uint256 season; uint256 eta; bool executed; }
     Grant[] public grants;
 
-    function proposeGrant(address recipient, uint256 amount, uint256 season) external onlyOwner returns (uint256 id) {
+    /// Proposer and executor are separate roles; neither may be the other.
+    /// Owner only assigns roles, owner alone cannot move grants.
+    function setGrantRoles(address proposer, address executor) external onlyOwner {
+        if (proposer == address(0) || executor == address(0) || proposer == executor) revert Insufficient();
+        grantProposer = proposer;
+        grantExecutor = executor;
+    }
+
+    function proposeGrant(address recipient, uint256 amount, uint256 season) external returns (uint256 id) {
+        if (msg.sender != grantProposer) revert NotProposer();
         if (amount == 0 || amount > GRANT_CAP) revert ZeroAmount();
-        if (recipient == address(0) || recipient == owner) revert Insufficient();
+        if (recipient == address(0) || recipient == owner || recipient == grantProposer || recipient == grantExecutor) revert Insufficient();
         id = grants.length;
-        grants.push(Grant(recipient, amount, season, false));
+        grants.push(Grant(recipient, amount, season, block.timestamp + GRANT_TIMELOCK, false));
         emit GrantProposed(id, recipient, amount, season);
     }
 
-    function executeGrant(uint256 id) external onlyOwner nonReentrant {
+    function executeGrant(uint256 id) external nonReentrant {
+        if (msg.sender != grantExecutor) revert NotExecutor();
         Grant storage g = grants[id];
+        if (block.timestamp < g.eta) revert Timelock();
         if (g.executed || g.amount > grantsPool) revert Insufficient();
         g.executed = true;
         grantsPool -= g.amount;
@@ -177,8 +221,7 @@ contract StonkDeFi {
         _accrue(msg.sender);
         if (lastFaucet[msg.sender] != 0 && block.timestamp < lastFaucet[msg.sender] + FAUCET_COOLDOWN) revert Cooldown();
         lastFaucet[msg.sender] = block.timestamp;
-        paperUsd[msg.sender] += FAUCET_AMOUNT;
-        _award(msg.sender, 10);
+        paperUsd[msg.sender] += FAUCET_AMOUNT; // no points: faucet is free, points need held positions or streak
         emit FaucetClaimed(msg.sender, FAUCET_AMOUNT);
     }
 
@@ -192,7 +235,10 @@ contract StonkDeFi {
     }
 
     /// Paid daily check-in. Fee is $0.01 paper USD on testnet, paid to the
-    /// platform, so sybil wallets cost something every day. Streak continues
+    /// platform. On testnet the fee comes from the free faucet, so it tests
+    /// the mechanic only; real anti-sybil cost starts when a mainnet fee is
+    /// charged in a real asset. Multi-wallet farming is disqualifiable
+    /// under the published season rules. Streak continues
     /// when the previous check-in was within 36 hours; later than that the
     /// streak resets to day 1. Banked points never reset.
     function checkIn() external nonReentrant {
@@ -230,7 +276,9 @@ contract StonkDeFi {
     // ---------- swap ----------
     /// Swap fee 0.30% total: 0.25% to the platform, 0.05% to the stock
     /// pool for LP farmers. The rest goes to the trader.
-    function swapBuy(uint8 stock, uint256 usdAmount) external validStock(stock) nonReentrant {
+    function swapBuy(uint8 stock, uint256 usdAmount, uint256 minSharesOut, uint256 deadline) external validStock(stock) nonReentrant {
+        if (block.timestamp > deadline) revert Expired();
+        _requireFresh(stock);
         if (usdAmount == 0) revert ZeroAmount();
         _accrue(msg.sender);
         if (paperUsd[msg.sender] < usdAmount) revert Insufficient();
@@ -238,24 +286,26 @@ contract StonkDeFi {
         uint256 platformCut = _platformFee(msg.sender, usdAmount);
         uint256 net = usdAmount - fee;
         uint256 shares = net * 1 ether / prices[stock];
+        if (shares < minSharesOut || shares == 0) revert Slippage();
         paperUsd[msg.sender] -= usdAmount;
         stockBalance[msg.sender][stock] += shares;
-        pools[stock].usdReserve += fee - platformCut; // LP farmers earn the rest
-        _award(msg.sender, usdAmount / (100 ether));
+        pools[stock].usdReserve += fee - platformCut; // LP farmers earn the rest; swaps earn no instant points
         emit Swapped(msg.sender, stock, true, usdAmount, shares, fee);
     }
 
-    function swapSell(uint8 stock, uint256 shareAmount) external validStock(stock) nonReentrant {
+    function swapSell(uint8 stock, uint256 shareAmount, uint256 minUsdOut, uint256 deadline) external validStock(stock) nonReentrant {
+        if (block.timestamp > deadline) revert Expired();
+        _requireFresh(stock);
         if (shareAmount == 0) revert ZeroAmount();
         _accrue(msg.sender);
         if (stockBalance[msg.sender][stock] < shareAmount) revert Insufficient();
         uint256 gross = shareAmount * prices[stock] / 1 ether;
         uint256 fee = gross * SWAP_FEE_BPS / 10_000;
+        if (gross - fee < minUsdOut) revert Slippage();
         uint256 platformCut = _platformFee(msg.sender, gross);
         stockBalance[msg.sender][stock] -= shareAmount;
         paperUsd[msg.sender] += gross - fee;
-        pools[stock].usdReserve += fee - platformCut;
-        _award(msg.sender, gross / (100 ether));
+        pools[stock].usdReserve += fee - platformCut; // no instant swap points, wash trading earns nothing
         emit Swapped(msg.sender, stock, false, gross - fee, shareAmount, fee);
     }
 
@@ -263,6 +313,7 @@ contract StonkDeFi {
     /// Add paper USD: platform takes 0.25%, the rest enters the pool
     /// (half USD reserve, half stock reserve at NAV) for the LP farmer.
     function addLiquidity(uint8 stock, uint256 usdAmount) external validStock(stock) nonReentrant {
+        _requireFresh(stock);
         if (usdAmount == 0) revert ZeroAmount();
         _accrue(msg.sender);
         if (paperUsd[msg.sender] < usdAmount) revert Insufficient();
@@ -277,9 +328,11 @@ contract StonkDeFi {
         pool.usdReserve += net - half;
         pool.stockReserve += half * 1 ether / prices[stock];
         pool.totalShares += shares;
-        if (lpShares[msg.sender][stock] == 0) lpSince[msg.sender][stock] = block.timestamp;
-        lpShares[msg.sender][stock] += shares;
-        _award(msg.sender, usdAmount / (50 ether));
+        // weighted-average entry time: old dust cannot age a new large position
+        uint256 oldLp = lpShares[msg.sender][stock];
+        lpSince[msg.sender][stock] = oldLp == 0 ? block.timestamp
+            : (oldLp * lpSince[msg.sender][stock] + shares * block.timestamp) / (oldLp + shares);
+        lpShares[msg.sender][stock] += shares; // LP points accrue daily while pooled, never instant
         emit LiquidityAdded(msg.sender, stock, usdAmount, shares);
     }
 
@@ -318,6 +371,7 @@ contract StonkDeFi {
     /// Stake shares: platform takes 0.25% of the staked value, the rest
     /// (99.75% of shares) is staked for the farmer.
     function stakeStock(uint8 stock, uint256 amount) external validStock(stock) nonReentrant {
+        _requireFresh(stock);
         if (amount == 0) revert ZeroAmount();
         _accrue(msg.sender);
         if (stockBalance[msg.sender][stock] < amount) revert Insufficient();
@@ -325,7 +379,9 @@ contract StonkDeFi {
         _platformFee(msg.sender, value);
         uint256 net = amount - amount * PLATFORM_FEE_BPS / 10_000;
         stockBalance[msg.sender][stock] -= amount;
-        if (staked[msg.sender][stock] == 0) stakeSince[msg.sender][stock] = block.timestamp;
+        uint256 oldStake = staked[msg.sender][stock];
+        stakeSince[msg.sender][stock] = oldStake == 0 ? block.timestamp
+            : (oldStake * stakeSince[msg.sender][stock] + net * block.timestamp) / (oldStake + net);
         staked[msg.sender][stock] += net;
         emit Staked(msg.sender, stock, net);
     }
@@ -410,6 +466,23 @@ contract StonkDeFi {
             usdRes[i] = pools[i].usdReserve;
             stockRes[i] = pools[i].stockReserve;
             totalShares[i] = pools[i].totalShares;
+        }
+    }
+
+    function allPrices() external view returns (uint256[13] memory px, uint256[13] memory updatedAt) {
+        return (prices, pricesUpdatedAt);
+    }
+
+    function leaderboardPage(uint256 offset, uint256 limit)
+        external view returns (address[] memory addrs, uint256[] memory pts, uint256 total)
+    {
+        total = users.length;
+        if (offset >= total || limit == 0) return (new address[](0), new uint256[](0), total);
+        uint256 n = total - offset < limit ? total - offset : limit;
+        addrs = new address[](n); pts = new uint256[](n);
+        for (uint256 i = 0; i < n; i++) {
+            addrs[i] = users[offset + i];
+            pts[i] = points[addrs[i]] + pendingPoints(addrs[i]);
         }
     }
 

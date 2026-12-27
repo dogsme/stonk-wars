@@ -534,3 +534,7 @@ details[open ] summary::after{content:"-"}
 .defiSub{display:block;color:#666;font-size:12px}
 .defiRules{margin-bottom:18px}
 @media(max-width:640px){.defiMode{flex-wrap:wrap;border-radius:14px}.defiActions .btn{flex:1 1 100%}}
+.defiChecklist{margin:8px 0;padding-left:22px}
+.defiChecklist li{margin:4px 0;color:#5a6055}
+.defiChecklist li.done{color:#101410;font-weight:700}
+.defiAvatar{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;color:#fff;font-weight:800;margin-right:8px;vertical-align:middle}

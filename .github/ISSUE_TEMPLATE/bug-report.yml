@@ -1,0 +1,22 @@
+name: Bug report
+description: Something broke in the arena, league, or docs
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Page, wallet mode (onchain or simulation), amounts, and transaction hash if any.
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and wallet
