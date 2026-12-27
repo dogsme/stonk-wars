@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 const DEFI_ADDRESS = (import.meta.env.VITE_DEFI_ADDRESS as string | undefined) || '0x8fd947cf1ff03fa5ed72e18e19c091e993d3b880'
 const DeFi = lazy(() => import('./DeFi'))
 const Docs = lazy(() => import('./Docs'))
+const Relay = lazy(() => import('./Relay'))
 
 type Tok = { symbol: string; name: string; contract_address: string; icon_url?: string; total_supply: number; multiplier: number; nav_price: number; nav_price_updated_at: string }
 type Decision = { t: string; kind: string; text: string }
@@ -160,7 +161,7 @@ function Footer() {
     <div className="footGrid">
       <a className="wordmark" href="#/"><span className="flagMark" aria-hidden="true" /><span className="wmText">STONK<span>WARS</span><small>Paper stocks on Base Sepolia</small></span></a>
       <nav className="footCols" aria-label="Footer">
-        <div><span>App</span><a href="#/app">Markets</a><a href="#/app/portfolio">Portfolio</a><a href="#/app/league">League</a><a href="#/docs">Docs</a></div>
+        <div><span>App</span><a href="#/app">Markets</a><a href="#/app/swap">Swap and bridge</a><a href="#/app/portfolio">Portfolio</a><a href="#/app/league">League</a><a href="#/docs">Docs</a></div>
         <div><span>Verify</span>
           {CONTRACT && <a href={`https://sepolia.basescan.org/address/${CONTRACT}`} target="_blank" rel="noreferrer">Season 1 contract</a>}
           <a href="https://github.com/dogsme/stonk-wars" target="_blank" rel="noreferrer">GitHub</a>
@@ -243,6 +244,7 @@ export default function App() {
   let assetSymbol: string | undefined
   if (assetMatch) { try { assetSymbol = decodeURIComponent(assetMatch[1]).toUpperCase() } catch { assetSymbol = assetMatch[1].toUpperCase() } }
   const appView = assetMatch ? 'asset'
+    : route.startsWith('#/app/swap') ? 'swap'
     : route.startsWith('#/app/portfolio') ? 'portfolio'
     : route.startsWith('#/app/league') || route.startsWith('#/app/agents') ? 'league'
     : route.startsWith('#/app/docs') ? 'docs'
@@ -250,6 +252,7 @@ export default function App() {
   const knownRoute = route === '' || route === '#/' || inDocs || inApp || /^#(standings|agents|markets|how|verify|faq|main)$/.test(route)
   useEffect(() => {
     document.title = inDocs ? 'Docs - STONK WARS'
+      : appView === 'swap' && inApp ? 'Swap and bridge - STONK WARS'
       : appView === 'portfolio' && inApp ? 'Portfolio - STONK WARS'
       : appView === 'league' && inApp ? 'League - STONK WARS'
       : appView === 'asset' && inApp ? (assetSymbol || 'Stock') + ' - STONK WARS'
@@ -338,6 +341,7 @@ export default function App() {
     {inApp || inDocs
       ? <nav className="navlinks" aria-label="App">
           <a href="#/app" aria-current={inApp && appView === 'markets' ? 'page' : undefined}>Markets</a>
+          <a href="#/app/swap" aria-current={inApp && appView === 'swap' ? 'page' : undefined}>Swap</a>
           <a href="#/app/portfolio" aria-current={inApp && appView === 'portfolio' ? 'page' : undefined}>Portfolio</a>
           <a href="#/app/league" aria-current={inApp && appView === 'league' ? 'page' : undefined}>League</a>
           <a href="#/docs" aria-current={inDocs ? 'page' : undefined}>Docs</a></nav>
@@ -526,6 +530,7 @@ export default function App() {
     {errEl}
     {loading && skeleton}
     {!loading && appView === 'markets' && <Suspense fallback={skeleton}><DeFi toks={toks} account={account} onConnect={connect} view="markets" /></Suspense>}
+    {!loading && appView === 'swap' && <Suspense fallback={skeleton}><Relay account={account} onConnect={connect} /></Suspense>}
     {!loading && appView === 'portfolio' && <Suspense fallback={skeleton}><DeFi toks={toks} account={account} onConnect={connect} view="portfolio" leaguePick={leaguePick} /></Suspense>}
     {!loading && appView === 'asset' && <Suspense fallback={skeleton}><DeFi toks={toks} account={account} onConnect={connect} view="asset" symbol={assetSymbol} /></Suspense>}
     {!loading && appView === 'docs' && <Suspense fallback={skeleton}><Docs section="" /></Suspense>}

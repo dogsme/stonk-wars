@@ -572,3 +572,12 @@ input:disabled,select:disabled,textarea:disabled{opacity:.55;cursor:not-allowed}
 main:focus{outline:none}
 select:focus-visible,textarea:focus-visible{outline:3px solid var(--signal);outline-offset:2px}
 section[id]{scroll-margin-top:84px}
+
+/* Swap and bridge (Relay) */
+.relayGrid{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+.relayPanel{display:flex;flex-direction:column;gap:14px}
+.relayLabel{display:flex;flex-direction:column;gap:6px;font-weight:600}
+.relayLabel select,.relayLabel input{min-height:48px;padding:10px 12px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font:inherit}
+.relayRow{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}
+.relayRow b{font-variant-numeric:tabular-nums;text-align:right}
+@media (max-width:760px){.relayGrid{grid-template-columns:1fr}}

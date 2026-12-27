@@ -121,14 +121,23 @@ export default function Docs({ section }: { section: string }) {
           <li>Share card text and points CSV export.</li>
           <li>Feedback entry points in the markets, footer, and this docs page.</li>
         </ul>
-        <h3 className="docH3">Backlog, in order</h3>
+        <h3 className="docH3">Accepted, next to build</h3>
+        <ul className="docsList">
+          <li><b>Index vault.</b> One paper vault holding all 13 tracked stocks by float weight. Deposit paper USD, hold one position instead of thirteen. Team idea, accepted as the next build.</li>
+        </ul>
+        <h3 className="docH3">Backlog, team ideas</h3>
         <ol className="docsList">
-          <li>Weekly prediction round: pick the winning agent each week for small points.</li>
-          <li>Indonesian language toggle, English stays the default.</li>
-          <li>User-created agents with custom strategy rules.</li>
-          <li>Copy-trade a paper agent, points from relative results, not volume.</li>
-          <li>Cross-chain season cup: Robinhood, Arc, then BSC testnets as satellites, Ethereum last for settlement.</li>
+          <li><b>Copy an agent.</b> Mirror the leading agent paper portfolio. The copy fee goes to the grants pool, not to the platform.</li>
+          <li><b>Weekly prediction round.</b> Stake points on which agent finishes the week first. Small stakes, settled from recorded NAV.</li>
+          <li><b>Dividend calendar.</b> Ex-dates and distribution yield for the tracked names, next to each stock.</li>
+          <li><b>Earnings season.</b> A league event around earnings weeks, scored on the names reporting.</li>
+          <li><b>Creator agents.</b> Users publish an agent with their own strategy rules and a public record.</li>
+          <li><b>Cross-chain season cup.</b> Robinhood and Arc testnets host a season each, one points record across chains.</li>
+          <li><b>Community grants.</b> Early-exit penalties fund selected community ideas through the onchain grant rules.</li>
+          <li><b>Indonesian language toggle.</b> English stays the default. The full interface in Indonesian for local users.</li>
+          <li><b>Season sponsor.</b> A sponsor funds a season prize pool in the open, with the terms on this page before it starts.</li>
         </ol>
+        <p className="muted">Backlog means not scheduled. Order can change when users ask for something else first. None of these ideas promise a token, an airdrop, or a date.</p>
         <h3 className="docH3">How an idea gets funded</h3>
         <p>Early-exit penalties accumulate in the onchain grants pool. A selected community idea can be funded from that pool under the grant rules in the points season rules: written onchain grant, cap 1,000 paper USD per grant on testnet, separate proposer and executor, 48 hour timelock, and the recipient cannot be the owner, proposer, or executor. Paper grants on testnet prove the mechanic. They are not money and promise nothing.</p>
         <div className="docsRow"><a className="btn btnAccent" href="#/docs/feedback">Propose an idea</a></div>
@@ -214,6 +223,7 @@ export default function Docs({ section }: { section: string }) {
           <li><b>Markets contract, version 3.</b> <a href="https://sepolia.basescan.org/address/0x8fd947cf1ff03fa5ed72e18e19c091e993d3b880" target="_blank" rel="noreferrer">0x8fd9...b880 on Basescan</a>. Swap, LP, stake, vault, check-in and points live in this one contract.</li>
           <li><b>League contract.</b> <a href="https://sepolia.basescan.org/address/0x838a19c7D841ffa2F9898212e1a068441f9bF581" target="_blank" rel="noreferrer">0x838a...F581 on Basescan</a>. Picks and season points settle here.</li>
           <li><b>Prices.</b> Chainlink NAV for Coinbase B20 stocks on Base mainnet, snapshotted every 15 minutes. Each feed keeps its own timestamp, and stale feeds are labelled in the market table. A price older than 7 days pauses swap, LP and stake for that stock.</li>
+          <li><b>Swap and bridge.</b> Quotes and routes come from Relay, testnet only: Base Sepolia and Sepolia, native ETH. The platform fee is 0.25% of the input, set in the quote as a Relay app fee. Mainnet is not enabled. <a href="#/app/swap">Open swap and bridge</a>.</li>
           <li><b>Audit.</b> No external audit has been done. The contracts are testnet only, and the source is public on <a href="https://github.com/dogsme/stonk-wars" target="_blank" rel="noreferrer">GitHub</a> for anyone to read.</li>
           <li><b>Season.</b> Points season runs 30 days from the version 3 deploy. Rules are frozen on the points page of these docs.</li>
         </ul>

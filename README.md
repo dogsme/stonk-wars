@@ -169,3 +169,15 @@ unavailable to US users. This project gives no financial advice. Holdings,
 NAV, decisions, and trades are records from the league engine, and stale NAV
 feeds are labeled with their timestamps. Built for Base Stocks Maxxing
 Season.
+
+## Swap and bridge (Relay)
+
+The app has a Swap screen (`#/app/swap`) quoting live routes from the
+Relay testnet API (`https://api.testnets.relay.link`): Base Sepolia and
+Sepolia, native ETH. Every quote carries a platform fee of 0.25% of the
+input (25 bps) as a Relay `appFees` entry. The recipient constant lives in
+`app/src/Relay.tsx` (`PLATFORM_FEE_RECIPIENT`, currently the platform agent
+wallet) and must be confirmed before any mainnet use. Mainnet swap and
+bridge are not enabled. Relay testnets have no real DEX liquidity, so
+testnet routes are bridge routes. Sources: https://docs.relay.link/references/api/api_guides/testnet
+and the Relay app fees guide at https://docs.relay.link
