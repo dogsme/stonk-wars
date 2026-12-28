@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 
 export type DeFiTok = { symbol: string; name: string; nav_price: number; icon_url?: string; nav_price_updated_at?: string; contract_address?: string; multiplier?: number; total_supply?: number }
 
-const DEPLOYED = '0xa9350510dea33c08f48e4fd17eaf86dbea360913'
+const DEPLOYED = '0x507302fb2a18cfd3bd240b4af5591f1a6093a021'
 export const DEFI_ADDRESS = (import.meta.env.VITE_DEFI_ADDRESS as string | undefined) || DEPLOYED
 const RPCS = ['https://base-sepolia-rpc.publicnode.com', 'https://sepolia.base.org']
 const RPC = RPCS[0]
@@ -11,7 +11,7 @@ const SEL = {
   addLiquidity: '0x8cd81c00', removeLiquidity: '0x3950a311', stakeStock: '0x95126da1',
   unstakeStock: '0xc84d3988', vaultDeposit: '0x5729b394', vaultWithdraw: '0xfb839dda',
   claimPoints: '0x04d092c7', userInfo: '0x1959a002', userStocks: '0x54fde635',
-  allPools: '0xc5c63e65', leaderboardPage: '0x0a194ada', streakInfo: '0x02fa2178', platformFees: '0x194a4e7e', grantsPool: '0x4f41cfbe', allPrices: '0xec7221dd', seasonEndsAt: '0x1633923c', version: '0xffa1ad74',
+  allPools: '0xc5c63e65', pointsPoolInfo: '0x826dd046', totalWeight: '0x96c82e57', leaderboardPage: '0x0a194ada', streakInfo: '0x02fa2178', platformFees: '0x194a4e7e', grantsPool: '0x4f41cfbe', allPrices: '0xec7221dd', seasonEndsAt: '0x1633923c', version: '0xffa1ad74',
 }
 const ORDER = ['AAPLc', 'AMZNc', 'ANTc', 'CRCLc', 'GOOGLc', 'INTCc', 'METAc', 'MSFTc', 'MSTRc', 'NVDAc', 'SNDKc', 'SPCXc', 'TSLAc']
 
@@ -60,7 +60,7 @@ type Sim = {
   held: Record<string, number>; staked: Record<string, number>; lp: Record<string, number>
   streak: number; platformFees: number; grantsPool: number
   stakeSince: Record<string, number>; lpSince: Record<string, number>; lastAccrual: number
-  pointsCarry?: number; pointsScale100?: boolean
+  pointsCarry?: number; pointsScale100?: boolean; pointsPool?: boolean
   pools: Record<string, { usd: number; stock: number; shares: number }>
 }
 const emptySim = (): Sim => ({ usd: 0, points: 0, vault: 0, lastFaucet: 0, lastCheckIn: 0, held: {}, staked: {}, lp: {}, pools: {}, streak: 0, platformFees: 0, grantsPool: 0, stakeSince: {}, lpSince: {}, lastAccrual: 0 })
@@ -100,8 +100,10 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
   const [chainPrices, setChainPrices] = useState<number[]>([]); const [priceAt, setPriceAt] = useState<number[]>([])
   const [seasonEnd, setSeasonEnd] = useState(0); const [lpWei, setLpWei] = useState<bigint[]>([]); const [stakedWei, setStakedWei] = useState<bigint[]>([])
   const [faucetAt, setFaucetAt] = useState(0)
+  const [poolDaily, setPoolDaily] = useState(100000); const [poolWeight, setPoolWeight] = useState(0)
+  const [poolTotalWeight, setPoolTotalWeight] = useState(0); const [poolShareBps, setPoolShareBps] = useState(0); const [poolEst, setPoolEst] = useState(0)
   const [sim, setSim] = useState<Sim>(() => {
-    try { const s = { ...emptySim(), ...JSON.parse(localStorage.getItem('stonk-defi-sim') || '{}') }; if (!s.pointsScale100) { s.points = 0; s.pointsCarry = 0 } return s } catch { return emptySim() }
+    try { const s = { ...emptySim(), ...JSON.parse(localStorage.getItem('stonk-defi-sim') || '{}') }; if (!s.pointsPool) { s.points = 0; s.pointsCarry = 0; s.lastAccrual = 0 } return s } catch { return emptySim() }
   })
   const saveSim = (s: Sim) => { setSim(s); localStorage.setItem('stonk-defi-sim', JSON.stringify(s)) }
 
@@ -125,6 +127,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
       setChainPrices(ap.slice(0, 13).map(fromWei)); setPriceAt(ap.slice(13, 26).map(x => Number(x) * 1000))
       setSeasonEnd(Number(words(await ethCall(SEL.seasonEndsAt))[0]) * 1000)
       setPlatformFees(fromWei(words(await ethCall(SEL.platformFees))[0])); setGrantsPool(fromWei(words(await ethCall(SEL.grantsPool))[0]))
+      setPoolTotalWeight(fromWei(words(await ethCall(SEL.totalWeight))[0]) / 2)
       if (account) {
         const si = words(await ethCall(SEL.streakInfo + addrWord(account)))
         setStreak(Number(si[0])); setNextPts(Number(si[2]))
@@ -132,6 +135,8 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
         const ui = words(await ethCall(SEL.userInfo + addrWord(account)))
         setUsd(fromWei(ui[0])); setPoints(Number(ui[1])); setPending(Number(ui[2])); setVault(fromWei(ui[3]))
         const us = words(await ethCall(SEL.userStocks + addrWord(account)))
+        const pi = words(await ethCall(SEL.pointsPoolInfo + addrWord(account)))
+        setPoolDaily(Number(pi[0])); setPoolWeight(fromWei(pi[1]) / 2); setPoolShareBps(Number(pi[3])); setPoolEst(Number(pi[4]))
         setHeld(us.slice(0, 13).map(fromWei)); setStaked(us.slice(13, 26).map(fromWei)); setLp(us.slice(26, 39).map(fromWei)); setLpWei(us.slice(26, 39)); setStakedWei(us.slice(13, 26)); setFaucetAt(Number(ui[4]) * 1000)
       }
     } catch (e) { setMsg('Onchain read failed: ' + ((e as Error)?.message || 'RPC error') + '. Paper mode still works.') }
@@ -174,10 +179,12 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
       const pool = s.pools[ORDER[i]]
       if (pool && pool.shares > 0) weighted += ((pool.usd + pool.stock * px) * (s.lp[ORDER[i]] || 0) / pool.shares) * 2
     }
-    const total = (s.pointsCarry || 0) + weighted * days
+    // Paper mode has one participant, so a held position takes the whole
+    // fixed daily pool. Onchain the same pool splits across every wallet.
+    const total = (s.pointsCarry || 0) + (weighted > 0 ? 100000 * days : 0)
     s.points += Math.floor(total)
     s.pointsCarry = total - Math.floor(total)
-    s.pointsScale100 = true
+    s.pointsPool = true
     s.lastAccrual = now
   }
   function simAct(fn: (s: Sim) => string) {
@@ -350,6 +357,17 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
   const totalLpValue = ORDER.reduce((s, _, i) => s + lpValue(i), 0)
   const totalStakedValue = ORDER.reduce((s, _, i) => s + stakedValue(i), 0)
   const pointsIssued = board.reduce((s, r) => s + r.pts, 0)
+  const DAILY_POOL = mode === 'onchain' ? poolDaily : 100000
+  const myWeight = ORDER.reduce((sum, _s, i) => sum + lpValue(i) * 2 + stakedValue(i), 0) + myVault * 0.5
+  const totalWeight = mode === 'onchain' ? poolTotalWeight : myWeight
+  const mySharePct = mode === 'onchain' && account ? poolShareBps / 100 : (totalWeight > 0 ? myWeight / totalWeight * 100 : 0)
+  const estPerDay = mode === 'onchain' && account ? poolEst : (totalWeight > 0 ? DAILY_POOL * myWeight / totalWeight : 0)
+  const chainWeight = mode === 'onchain' && account ? poolWeight : myWeight
+  const estAfter = (addWeight: number) => {
+    const t = totalWeight + addWeight
+    return t > 0 ? Math.max(0, DAILY_POOL * (chainWeight + addWeight) / t - estPerDay) : 0
+  }
+  const fmtShare = (n: number) => n >= 10 ? n.toFixed(1) : n >= 0.1 ? n.toFixed(2) : n > 0 ? n.toFixed(4) : '0'
   const fmtTs = (ms: number) => ms ? new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
   const navUpdatedMs = (i: number) => {
     const iso = tokAt(i)?.nav_price_updated_at
@@ -449,7 +467,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
   const leaderboard = <div className="panel defiPanel">
     <div className="defiHeadRow"><h3>Points leaderboard</h3>
       <button className="btn btnGhost btnSm" onClick={exportCsv}>Export points CSV</button></div>
-    <p className="muted">Live from the Base Sepolia contract, sorted by points including pending accrual. One base: 1 point per $1 held per day. LP earns 2x, stake 1x, vault 0.5x. Faucet claims and swaps earn no points.</p>
+    <p className="muted">Live from the Base Sepolia contract, sorted by points including pending accrual. Held positions split a fixed pool of {DAILY_POOL.toLocaleString()} points per day, pro-rata by weight: LP 2x, stake 1x, vault 0.5x. More total weight means fewer points per dollar. Check-in streaks are separate. Faucet claims and swaps earn no points. {pointsIssued.toLocaleString()} points on the board so far.</p>
     {board.length ? <div className="tblWrap"><table className="tbl">
       <thead><tr><th>Rank</th><th>Wallet</th><th className="right">Points</th></tr></thead>
       <tbody>{board.slice(0, 25).map((r, i) => <tr key={r.addr} className={account && r.addr.toLowerCase() === account.toLowerCase() ? 'myRow' : ''}>
@@ -467,7 +485,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
         <div><b>{fmtUsd(totalPools)}</b><span>Total in pools (paper USD)</span></div>
         <div><b>{showPos ? fmtUsd(totalStakedValue) : dash}</b><span>Your staked value (paper USD)</span></div>
         <div><b>{showPos ? fmtUsd(myVault) : dash}</b><span>Your vault (paper USD)</span></div>
-        <div><b>{pointsIssued.toLocaleString()}</b><span>Points on leaderboard</span></div>
+        <div><b>{DAILY_POOL.toLocaleString()}</b><span>Points pool per day, split by weight</span></div>
       </div>
       {showPos ? <div className="posStrip">
         <span><small>Balance</small><b>{fmtUsd(myUsd)}</b></span>
@@ -480,7 +498,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
           <button className="btn btnAccent btnSm" disabled={busy} onClick={act.faucet}>Get paper USD</button>
         </span>
       </div> : connectStrip}
-      <p className="vaultLine">Paper USD vault, 0.5x points.{showPos && myVault > 0 ? ` You earn ${fmtPts(myVault * 0.5)} points/day.` : ' $100 in the vault earns 50 points/day.'} <a href="#/app/portfolio">Deposit or withdraw in Portfolio</a></p>
+      <p className="vaultLine">Daily pool {DAILY_POOL.toLocaleString()} points, split pro-rata by weight. Your share {showPos ? fmtShare(mySharePct) + '%' : dash}, about {showPos ? fmtPts(estPerDay) : dash} points/day at the current total weight. Vault weight 0.5x. <a href="#/app/portfolio">Deposit or withdraw in Portfolio</a></p>
       <input className="search defiSearch" type="search" placeholder="Search symbol or name" aria-label="Search stocks"
         value={search} onChange={e => setSearch(e.target.value)} />
       <div className="tblWrap"><table className="tbl defiTbl">
@@ -504,7 +522,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
               <td className="right">2x</td>
               <td className="right">1x</td>
               <td className="right">{showPos && pos > 0
-                ? <>{fmtUsd(pos)}<small className="defiSub">You earn {fmtPts(lpValue(i) * 2 + stakedValue(i))} points/day</small></>
+                ? <>{fmtUsd(pos)}<small className="defiSub">about {fmtPts(myWeight > 0 ? estPerDay * (lpValue(i) * 2 + stakedValue(i)) / myWeight : 0)} points/day at current share</small></>
                 : dash}</td>
               <td className="right"><a className="tradeLink" href={'#/app/asset/' + s} onClick={e => e.stopPropagation()}>Trade</a></td>
             </tr>
@@ -580,16 +598,16 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
           {tab === 'lp' && <div className="defiForm">
             <label>Paper USD to add<input inputMode="decimal" value={lpAmount} onChange={e => setLpAmount(e.target.value)} /></label>
             <div className="defiQuote">{sym} pool value <b>{fmtUsd(poolVal(sel))}</b>
-              <small>your LP shares {fmtNum(myLp(sel), 2)} · value {fmtUsd(lpValue(sel))} · You earn {fmtPts(lpValue(sel) * 2)} points/day</small>
-              <small>Add {fmtUsd(parseFloat(lpAmount) || 0)} LP and earn about {fmtPts((parseFloat(lpAmount) || 0) * 0.9975 * 2)} more points/day while held. LP earns 2 points per $1 per day.</small>
+              <small>your LP shares {fmtNum(myLp(sel), 2)} · value {fmtUsd(lpValue(sel))} · weight 2x in the daily pool</small>
+              <small>Add {fmtUsd(parseFloat(lpAmount) || 0)} LP for about {fmtPts(estAfter((parseFloat(lpAmount) || 0) * 0.9975 * 2))} more points/day at the current total weight. The pool stays {DAILY_POOL.toLocaleString()} a day, so your rate falls as others add weight.</small>
               <small>Platform takes 0.25% on add and remove. Early exit penalty: 1% before day 7, 0% at day 30, paid to the grants pool.</small></div>
             <button className="btn btnAccent btnBlock" disabled={busy || pricePaused} onClick={act.addLp}>Add liquidity{mode === 'sim' ? ' (paper)' : ''}</button>
             <button className="btn btnGhost btnBlock" disabled={busy} onClick={() => removeLpAt(sel)}>Remove all my LP</button>
           </div>}
           {tab === 'stake' && <div className="defiForm">
             <div className="defiQuote">Held <b>{fmtNum(myHeld(sel))} {sym}</b>
-              <small>staked {fmtNum(myStaked(sel))} {sym} · value {fmtUsd(stakedValue(sel))} · You earn {fmtPts(stakedValue(sel))} points/day</small>
-              <small>Stake earns 1 point per $1 per day. The amount below earns about {fmtPts((parseFloat(stakeAmounts[sel] || '0') || 0) * price * 0.9975)} points/day while held.</small>
+              <small>staked {fmtNum(myStaked(sel))} {sym} · value {fmtUsd(stakedValue(sel))} · weight 1x in the daily pool</small>
+              <small>Stake weight is 1x. The amount below adds about {fmtPts(estAfter((parseFloat(stakeAmounts[sel] || '0') || 0) * price * 0.9975))} points/day at the current total weight.</small>
               <small>Platform takes 0.25% on stake and unstake. Early exit penalty: 1% before day 7, 0% at day 30, paid to the grants pool.</small></div>
             <label>{sym} shares<input inputMode="decimal" placeholder="0.0" aria-label={'Shares of ' + sym}
               value={stakeAmounts[sel] || ''} onChange={e => setStakeAmounts({ ...stakeAmounts, [sel]: e.target.value })} /></label>
@@ -602,8 +620,8 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
   } else {
     const heldRows = ORDER.map((s, i) => ({ s, i })).filter(r => myHeld(r.i) > 0)
     const posRows = ORDER.flatMap((s, i) => [
-      ...(myLp(i) > 0 ? [{ s, i, kind: 'lp' as const, value: lpValue(i), perDay: lpValue(i) * 2 }] : []),
-      ...(myStaked(i) > 0 ? [{ s, i, kind: 'stake' as const, value: stakedValue(i), perDay: stakedValue(i) }] : []),
+      ...(myLp(i) > 0 ? [{ s, i, kind: 'lp' as const, value: lpValue(i), perDay: myWeight > 0 ? estPerDay * lpValue(i) * 2 / myWeight : 0 }] : []),
+      ...(myStaked(i) > 0 ? [{ s, i, kind: 'stake' as const, value: stakedValue(i), perDay: myWeight > 0 ? estPerDay * stakedValue(i) / myWeight : 0 }] : []),
     ])
     const steps = [
       ['Claim the faucet', mode === 'onchain' ? faucetAt > 0 : sim.lastFaucet > 0],
@@ -639,7 +657,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
             <td><b>{r.s}</b></td>
             <td>{r.kind === 'lp' ? 'LP' : 'Staked'}</td>
             <td className="right">{fmtUsd(r.value)}</td>
-            <td className="right">You earn {fmtPts(r.perDay)} points/day</td>
+            <td className="right">about {fmtPts(r.perDay)} points/day</td>
             <td>{penaltyCell(r.i, r.kind)}</td>
             <td className="right">{r.kind === 'lp'
               ? <button className="btn btnGhost btnSm" disabled={busy} onClick={() => removeLpAt(r.i)}>Remove</button>
@@ -650,7 +668,7 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
       </div>
       <div className="panel defiPanel">
         <h3>Paper USD vault</h3>
-        <p className="muted">Vault earns 0.5x: 50 points per $100 per day.{showPos && myVault > 0 ? ` You earn ${fmtPts(myVault * 0.5)} points/day.` : ''} Deposit {fmtUsd(parseFloat(vaultAmount) || 0)} and earn about {fmtPts((parseFloat(vaultAmount) || 0) * 0.9975 * 0.5)} more points/day while held. Platform takes 0.25% on deposit and withdraw. No lockup, and no yield in money, points only.</p>
+        <p className="muted">Vault weight is 0.5x in the fixed {DAILY_POOL.toLocaleString()} points per day pool. Deposit {fmtUsd(parseFloat(vaultAmount) || 0)} for about {fmtPts(estAfter((parseFloat(vaultAmount) || 0) * 0.9975 * 0.5))} more points/day at the current total weight. Platform takes 0.25% on deposit and withdraw. No lockup, and no yield in money, points only.</p>
         <div className="defiForm">
           <label>Paper USD amount<input inputMode="decimal" value={vaultAmount} onChange={e => setVaultAmount(e.target.value)} /></label>
           <div className="defiQuote">In vault <b>{showPos ? fmtUsd(myVault) : dash}</b>
@@ -670,7 +688,9 @@ export default function DeFi({ toks, account, onConnect, view, symbol, leaguePic
         <dl className="kvList">
           <div><dt>Banked points</dt><dd>{showPos ? myPoints.toLocaleString() : dash}</dd></div>
           <div><dt>Pending points</dt><dd>{mode === 'onchain' ? (showPos ? pending.toLocaleString() : dash) : 'banked on each action'}</dd></div>
-          <div><dt>Earning now</dt><dd>{showPos ? `You earn ${fmtPts(ORDER.reduce((sum, _s, i) => sum + lpValue(i) * 2 + stakedValue(i), 0) + myVault * 0.5)} points/day` : dash}</dd></div>
+          <div><dt>Daily points pool</dt><dd>{DAILY_POOL.toLocaleString()} points, split pro-rata by weight</dd></div>
+          <div><dt>Your pool share</dt><dd>{showPos ? fmtShare(mySharePct) + '% of total weight' : dash}</dd></div>
+          <div><dt>Earning now</dt><dd>{showPos ? `about ${fmtPts(estPerDay)} points/day at the current total weight` : dash}</dd></div>
           <div><dt>Platform fees collected (paper)</dt><dd>{fmtUsd(myPlatformFees)}</dd></div>
           <div><dt>Grants pool from exit penalties (paper)</dt><dd>{fmtUsd(myGrantsPool)}</dd></div>
         </dl>

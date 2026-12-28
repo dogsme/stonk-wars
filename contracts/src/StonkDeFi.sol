@@ -7,7 +7,7 @@ pragma solidity ^0.8.24;
 /// stake, vault and points. No real money, no securities, no presale.
 /// Points rank activity only; they do not promise a token or money.
 contract StonkDeFi {
-    uint256 public constant VERSION = 4;
+    uint256 public constant VERSION = 5;
     uint256 public immutable seasonStart;
     uint256 public constant SEASON_LENGTH = 30 days;
     uint256 public constant MAX_PRICE_AGE = 7 days; // swap/LP/stake revert beyond this
@@ -48,12 +48,24 @@ contract StonkDeFi {
     mapping(address => mapping(uint8 => uint256)) public stakeSince;
     mapping(address => mapping(uint8 => uint256)) public lpSince;
     mapping(address => uint256) public lastAccrual;
-    // Fractional points carry, numerator remainder over the accrual
-    // denominator, so small positions never lose accrual to rounding.
+    // Fixed daily points pool, split pro-rata by weight. Weight is the
+    // USD value of a position at entry times its multiplier, scaled x2
+    // so vault 0.5x stays exact: LP 4 per USD, stake 2, vault 1.
+    // More total weight means fewer points per dollar. A large deposit
+    // still earns a large share, at the same per-dollar rate as anyone.
+    uint256 public constant DAILY_POINTS_POOL = 100_000;
+    uint256 public totalWeight;
+    uint256 public accPointsPerWeight; // scaled by ACC_SCALE
+    uint256 public lastPoolUpdate;
+    mapping(address => uint256) public userWeight;
+    mapping(address => uint256) public userAccSnapshot;
+    // Fractional points carry, scaled remainder, so small shares of the
+    // pool never lose accrual to rounding.
     mapping(address => uint256) public accrualCarry;
-    // USD value tracked at entry, used only for points accrual rates.
-    mapping(address => uint256) public stakeValueUsd;
-    mapping(address => uint256) public lpValueUsd;
+    // USD value tracked at entry per stock, the basis of points weight.
+    // Price moves after entry do not change weight.
+    mapping(address => mapping(uint8 => uint256)) public stakeEntryUsd;
+    mapping(address => mapping(uint8 => uint256)) public lpEntryUsd;
 
     struct Pool { uint256 usdReserve; uint256 stockReserve; uint256 totalShares; }
     Pool[13] public pools;
@@ -91,6 +103,7 @@ contract StonkDeFi {
         owner = msg.sender;
         grantProposer = msg.sender;
         seasonStart = block.timestamp;
+        lastPoolUpdate = block.timestamp;
         symbols = symbols_;
         for (uint8 i = 0; i < STOCK_COUNT; i++) {
             if (prices_[i] == 0) revert ZeroAmount();
@@ -135,40 +148,72 @@ contract StonkDeFi {
         if (!isUser[u]) { isUser[u] = true; users.push(u); lastAccrual[u] = block.timestamp; }
     }
 
-    /// Points base: 1 point per $1 held per day. LP earns 2x base
-    /// (2 points per $1 per day), stake 1x, vault 0.5x. Accrual keeps a
-    /// fractional carry, so a $10 vault or a $99 stake earns its share
-    /// and no fraction is lost when an action banks points.
-    uint256 internal constant ACCRUAL_DENOM = 2 ether * 1 days;
+    /// Fixed pool accrual. The pool emits DAILY_POINTS_POOL points per
+    /// day, split by weight share over time. Check-in streak points are
+    /// separate and never draw from this pool. Weight only counts while
+    /// a position is held, so churn in and out earns about nothing.
+    uint256 internal constant ACC_SCALE = 1e36;
 
-    function _accrualNumerator(address u) internal view returns (uint256) {
-        if (lastAccrual[u] == 0) return accrualCarry[u];
-        uint256 elapsed = block.timestamp - lastAccrual[u];
-        uint256 stakeVal; uint256 lpVal;
-        for (uint8 i = 0; i < STOCK_COUNT; i++) {
-            stakeVal += staked[u][i] * prices[i] / 1 ether;
-            if (pools[i].totalShares > 0 && lpShares[u][i] > 0) {
-                uint256 poolVal = pools[i].usdReserve + pools[i].stockReserve * prices[i] / 1 ether;
-                lpVal += poolVal * lpShares[u][i] / pools[i].totalShares;
-            }
-        }
-        // weighted x2 to keep vault 0.5x exact: LP 4, stake 2, vault 1,
-        // over ACCRUAL_DENOM = 2 ether * 1 day.
-        uint256 weighted = lpVal * 4 + stakeVal * 2 + vaultBalance[u];
-        return accrualCarry[u] + weighted * elapsed;
+    function _projectedAcc() internal view returns (uint256) {
+        if (totalWeight == 0 || block.timestamp <= lastPoolUpdate) return accPointsPerWeight;
+        uint256 elapsed = block.timestamp - lastPoolUpdate;
+        return accPointsPerWeight
+            + elapsed * DAILY_POINTS_POOL * ACC_SCALE / (1 days * totalWeight);
+    }
+
+    function _updatePool() internal {
+        accPointsPerWeight = _projectedAcc();
+        lastPoolUpdate = block.timestamp;
     }
 
     function pendingPoints(address u) public view returns (uint256) {
-        return _accrualNumerator(u) / ACCRUAL_DENOM;
+        uint256 scaled = accrualCarry[u]
+            + userWeight[u] * (_projectedAcc() - userAccSnapshot[u]);
+        return scaled / ACC_SCALE;
     }
 
     function _accrue(address u) internal {
         _register(u);
-        uint256 num = _accrualNumerator(u);
-        uint256 p = num / ACCRUAL_DENOM;
+        _updatePool();
+        uint256 scaled = accrualCarry[u]
+            + userWeight[u] * (accPointsPerWeight - userAccSnapshot[u]);
+        uint256 p = scaled / ACC_SCALE;
         if (p > 0) points[u] += p;
-        accrualCarry[u] = num % ACCRUAL_DENOM;
+        accrualCarry[u] = scaled % ACC_SCALE;
+        userAccSnapshot[u] = accPointsPerWeight;
         lastAccrual[u] = block.timestamp;
+    }
+
+    /// Weight changes only after _accrue banked points at the old weight.
+    function _addWeight(address u, uint256 w) internal {
+        userWeight[u] += w;
+        totalWeight += w;
+    }
+
+    function _removeWeight(address u, uint256 w) internal {
+        if (w > userWeight[u]) w = userWeight[u];
+        userWeight[u] -= w;
+        totalWeight -= w;
+    }
+
+    /// Estimated pool points per day at the current share. Moves as
+    /// total weight moves. Estimate only, not a promise.
+    function estimatedPointsPerDay(address u) public view returns (uint256) {
+        if (totalWeight == 0) return 0;
+        return DAILY_POINTS_POOL * userWeight[u] / totalWeight;
+    }
+
+    /// Pool state for the UI: daily pool, user weight, total weight,
+    /// share in basis points, estimated points per day.
+    function pointsPoolInfo(address u) external view returns (
+        uint256 dailyPool, uint256 weight, uint256 totalW,
+        uint256 shareBps, uint256 estPerDay
+    ) {
+        dailyPool = DAILY_POINTS_POOL;
+        weight = userWeight[u];
+        totalW = totalWeight;
+        shareBps = totalWeight == 0 ? 0 : userWeight[u] * 10_000 / totalWeight;
+        estPerDay = estimatedPointsPerDay(u);
     }
 
     function _award(address u, uint256 p) internal { if (p > 0) points[u] += p; }
@@ -349,7 +394,9 @@ contract StonkDeFi {
         uint256 oldLp = lpShares[msg.sender][stock];
         lpSince[msg.sender][stock] = oldLp == 0 ? block.timestamp
             : (oldLp * lpSince[msg.sender][stock] + shares * block.timestamp) / (oldLp + shares);
-        lpShares[msg.sender][stock] += shares; // LP points accrue daily while pooled, never instant
+        lpShares[msg.sender][stock] += shares; // LP weight counts while pooled, never instant points
+        lpEntryUsd[msg.sender][stock] += net;
+        _addWeight(msg.sender, net * 4); // LP 2x, x2 scale
         emit LiquidityAdded(msg.sender, stock, usdAmount, shares);
     }
 
@@ -367,6 +414,11 @@ contract StonkDeFi {
         pool.stockReserve -= stockOut;
         pool.totalShares -= shares;
         uint256 since = lpSince[msg.sender][stock];
+        uint256 entryCut = shares >= lpShares[msg.sender][stock]
+            ? lpEntryUsd[msg.sender][stock]
+            : lpEntryUsd[msg.sender][stock] * shares / lpShares[msg.sender][stock];
+        lpEntryUsd[msg.sender][stock] -= entryCut;
+        _removeWeight(msg.sender, entryCut * 4);
         lpShares[msg.sender][stock] -= shares;
         if (lpShares[msg.sender][stock] == 0) lpSince[msg.sender][stock] = 0;
         uint256 valueOut = usdOut + stockOut * prices[stock] / 1 ether;
@@ -400,6 +452,9 @@ contract StonkDeFi {
         stakeSince[msg.sender][stock] = oldStake == 0 ? block.timestamp
             : (oldStake * stakeSince[msg.sender][stock] + net * block.timestamp) / (oldStake + net);
         staked[msg.sender][stock] += net;
+        uint256 entryUsd = net * prices[stock] / 1 ether;
+        stakeEntryUsd[msg.sender][stock] += entryUsd;
+        _addWeight(msg.sender, entryUsd * 2); // stake 1x, x2 scale
         emit Staked(msg.sender, stock, net);
     }
 
@@ -413,6 +468,11 @@ contract StonkDeFi {
         uint256 deductions = _platformFee(msg.sender, value)
             + _penalty(msg.sender, stakeSince[msg.sender][stock], value);
         uint256 cutShares = deductions * 1 ether / prices[stock];
+        uint256 entryCut = amount >= staked[msg.sender][stock]
+            ? stakeEntryUsd[msg.sender][stock]
+            : stakeEntryUsd[msg.sender][stock] * amount / staked[msg.sender][stock];
+        stakeEntryUsd[msg.sender][stock] -= entryCut;
+        _removeWeight(msg.sender, entryCut * 2);
         staked[msg.sender][stock] -= amount;
         if (staked[msg.sender][stock] == 0) stakeSince[msg.sender][stock] = 0;
         stockBalance[msg.sender][stock] += amount > cutShares ? amount - cutShares : 0;
@@ -428,6 +488,7 @@ contract StonkDeFi {
         uint256 net = amount - _platformFee(msg.sender, amount);
         paperUsd[msg.sender] -= amount;
         vaultBalance[msg.sender] += net;
+        _addWeight(msg.sender, net); // vault 0.5x, x2 scale
         emit VaultDeposited(msg.sender, net);
     }
 
@@ -438,6 +499,7 @@ contract StonkDeFi {
         if (vaultBalance[msg.sender] < amount) revert Insufficient();
         uint256 net = amount - _platformFee(msg.sender, amount);
         vaultBalance[msg.sender] -= amount;
+        _removeWeight(msg.sender, amount);
         paperUsd[msg.sender] += net;
         emit VaultWithdrawn(msg.sender, net);
     }

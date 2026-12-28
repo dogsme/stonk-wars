@@ -10,7 +10,7 @@ settles by final portfolio NAV, in points.
 https://dogsme.github.io/stonk-wars/#/app (app)
 **Season 1 contract (Base Sepolia):** [`0x838a19c7D841ffa2F9898212e1a068441f9bF581`](https://sepolia.basescan.org/address/0x838a19c7D841ffa2F9898212e1a068441f9bF581)
 **Deploy tx:** [`0xd6bd4f01f4049b99b960498b874f478ae6882904c525d3af3c9c2ac4f5ccba2c`](https://sepolia.basescan.org/tx/0xd6bd4f01f4049b99b960498b874f478ae6882904c525d3af3c9c2ac4c)
-**Paper DeFi contract (Base Sepolia):** [`0xa9350510dea33c08f48e4fd17eaf86dbea360913`](https://sepolia.basescan.org/address/0xa9350510dea33c08f48e4fd17eaf86dbea360913)
+**Paper DeFi contract (Base Sepolia):** [`0x507302fb2a18cfd3bd240b4af5591f1a6093a021`](https://sepolia.basescan.org/address/0x507302fb2a18cfd3bd240b4af5591f1a6093a021)
 **Deploy tx:** [`0xcad96a54501dc141d1d44e23edf87d50aeb7e4632b7bbdf4c782e250ce9bc7a9`](https://sepolia.basescan.org/tx/0xcad96a54501dc141d1d44e23edf87d50aeb7e4632b7bbdf4c782e250ce9bc7a9) (2026-12-27)
 **Track:** Agentic Stock Finance, Base Stocks Maxxing Season
 **Submitted:** 2026-12-11, X post https://x.com/zeroxaby/status/2131418888093216848
@@ -87,9 +87,9 @@ paper mode with the same rules, balances stored in the browser. Frontend address
   points, so wash trading earns nothing.
 - **Pools / LP:** add paper USD to a stock pool; after the 0.25% platform
   fee, half stays as USD reserve and half converts to stock reserve at
-  NAV. LP earns 2 points per $1 pooled per day, never instantly.
-- **Stake:** stake paper shares, 1 point per $1 staked per day.
-- **Vault:** park paper USD, 50 points per $100 per day, withdraw any time.
+  NAV. LP weight is 2x per $1 pooled in the daily points pool, never instant points.
+- **Stake:** stake paper shares, weight 1x per $1 staked in the daily points pool.
+- **Vault:** park paper USD, weight 0.5x per $1 in the daily points pool, withdraw any time.
   Yield is points only, never money.
 - **Early-exit penalty and grants pool:** unstaking or removing LP before
   day 7 costs a 1% penalty on exit value, falling linearly to 0% at
@@ -105,11 +105,13 @@ paper mode with the same rules, balances stored in the browser. Frontend address
   deviation cap per update, and a staleness guard: swaps, LP adds, and
   staking revert if a price is older than 7 days. The UI quotes from the
   onchain price and warns when it is over 36 hours old.
-- **Points:** one base, 1 point per $1 held per day. LP earns 2x, stake
-  1x, vault 0.5x. Positions accrue daily with fractional carry, so small
-  positions earn their share, and bank on any action or via
-  `claimPoints()`. Points reset on 2026-12-27 when this unit replaced the
-  old one. Testnet season, points promise nothing.
+- **Points:** fixed pool of 100,000 points per day for held positions,
+  split pro-rata by weight (entry value x time held x multiplier: LP 2x,
+  stake 1x, vault 0.5x). More total weight means fewer points per dollar.
+  Check-in streak points are separate from the pool. Fractional carry, so
+  small shares earn, and points bank on any action or via
+  `claimPoints()`. Points reset on 2026-12-28 with the pool contract.
+  Testnet season, points promise nothing.
   `leaderboardPage(offset, limit)` serves the board in pages. Frozen
   season rules, caps, and disqualification policy live on the docs page:
   https://dogsme.github.io/stonk-wars/#/docs/points
@@ -159,7 +161,7 @@ airdrop, or money, and there is no presale.
 cd app && npm install && npm run dev
 node scripts/fetch-snapshot.mjs   # refresh NAV + advance league engine
 node scripts/seed-league.mjs      # rebuild league history from git snapshots
-DEFI_ADDRESS=0xa9350510dea33c08f48e4fd17eaf86dbea360913 node scripts/update-prices.mjs  # push NAV to the markets contract
+DEFI_ADDRESS=0x507302fb2a18cfd3bd240b4af5591f1a6093a021 node scripts/update-prices.mjs  # push NAV to the markets contract
 cd contracts && forge test
 ```
 

@@ -28,6 +28,10 @@ contract StonkDeFiTest {
     function assertGt(uint256 a, uint256 b, string memory m) internal pure {
         require(a > b, m);
     }
+    // Pool split truncates by at most a point or two; never above pool.
+    function assertPoolEq(uint256 a, uint256 b, string memory m) internal pure {
+        require(a <= b && a + 2 >= b, m);
+    }
     function _refreshPrices() internal {
         uint256[13] memory px;
         for (uint8 i = 0; i < 13; i++) px[i] = 100 ether;
@@ -183,9 +187,9 @@ contract StonkDeFiTest {
         vm.warp(block.timestamp + 10 days);
         // ~$995 staked value, 1 point per $1 per day => ~9945 in 10 days
         uint256 pending = defi.pendingPoints(alice);
-        assertEq(pending, 9945, "stake pending points x100 scale");
+        assertPoolEq(pending, 1_000_000, "sole staker takes whole 100k/day pool for 10 days");
         vm.prank(alice); defi.claimPoints();
-        assertGt(defi.points(alice), before + 9000, "stake points claimed");
+        assertGt(defi.points(alice), before + 900_000, "stake points claimed");
         vm.prank(alice); defi.unstakeStock(2, 9.945075 ether);
         assertGt(defi.stockBalance(alice, 2), 9.8 ether, "unstaked back net fees");
         assertGt(defi.grantsPool(), 0, "day-10 penalty to grants");
@@ -197,19 +201,19 @@ contract StonkDeFiTest {
         assertEq(defi.vaultBalance(alice), 3990 ether, "vault bal net 0.25%");
         assertEq(defi.paperUsd(alice), 6_000 ether, "usd after deposit");
         vm.warp(block.timestamp + 10 days);
-        // $3990 vault net, 0.5 point per $1 per day = 1995/day, 19950 in 10 days
-        assertEq(defi.pendingPoints(alice), 19950, "vault pending x100 scale");
+        // sole vault holder takes the whole fixed pool: 100k/day, 10 days
+        assertPoolEq(defi.pendingPoints(alice), 1_000_000, "vault sole holder pool");
         vm.prank(alice); defi.vaultWithdraw(3990 ether);
         assertEq(defi.paperUsd(alice), 9980.025 ether, "usd back net both 0.25% fees");
-        assertEq(defi.points(alice), 19950, "vault points banked on withdraw");
+        assertPoolEq(defi.points(alice), 1_000_000, "vault points banked on withdraw");
     }
 
     function testLpPointsAccrual() public {
         vm.prank(alice); defi.claimFaucet();
         vm.prank(alice); defi.addLiquidity(3, 1000 ether);
         vm.warp(block.timestamp + 5 days);
-        // LP $997.5 net, 2 points per $1 per day = 1995/day, 9975 in 5 days
-        assertEq(defi.pendingPoints(alice), 9975, "lp pending x100 scale");
+        // sole LP takes the whole fixed pool: 100k/day, 5 days
+        assertPoolEq(defi.pendingPoints(alice), 500_000, "lp sole holder pool");
     }
 
     function testLeaderboardAndUsers() public {
@@ -374,48 +378,96 @@ contract StonkDeFiTest {
         vm.prank(alice); vm.expectRevert(); defi.swapBuy(13, 100 ether, 0, block.timestamp + 1 days);
     }
 
-    function testNewScaleExamples() public {
-        // LP $1,000 in, $997.50 pooled after platform fee, 2 pts/$1/day
+    function testPoolProRataTwoUsers() public {
+        // alice vault $3,000 in (net 2992.5, weight 2992.5), bob vault
+        // $1,000 in (net 997.5, weight 997.5). Share 75/25 of 100k/day.
         vm.prank(alice); defi.claimFaucet();
-        vm.prank(alice); defi.addLiquidity(0, 1000 ether);
-        vm.warp(block.timestamp + 1 days);
-        assertEq(defi.pendingPoints(alice), 1995, "LP 1000 earns about 2000/day");
-        // vault $100 in, $99.75 parked, 0.5 pt/$1/day = 49.875/day
+        vm.prank(alice); defi.vaultDeposit(3000 ether);
         vm.prank(bob); defi.claimFaucet();
-        vm.prank(bob); defi.vaultDeposit(100 ether);
-        vm.warp(block.timestamp + 1 days);
-        assertEq(defi.pendingPoints(bob), 49, "vault 100 earns about 50/day");
-        // stake about $1,000 of shares, 1 pt/$1/day
-        address carol = address(0xCA401);
-        vm.prank(carol); defi.claimFaucet();
-        _refreshPrices();
-        vm.prank(carol); defi.swapBuy(1, 1000 ether, 0, block.timestamp + 1 days);
-        vm.prank(carol); defi.stakeStock(1, 9.97 ether);
-        vm.warp(block.timestamp + 1 days);
-        assertEq(defi.pendingPoints(carol), 994, "stake 1000 earns about 1000/day");
+        vm.prank(bob); defi.vaultDeposit(1000 ether);
+        assertEq(defi.estimatedPointsPerDay(alice), 75_000, "alice est 75k/day");
+        assertEq(defi.estimatedPointsPerDay(bob), 25_000, "bob est 25k/day");
+        (uint256 pool,, uint256 totalW, uint256 shareBps,) = defi.pointsPoolInfo(alice);
+        assertEq(pool, 100_000, "daily pool fixed");
+        assertEq(totalW, 3990 ether, "total weight");
+        assertEq(shareBps, 7500, "alice share 75%");
+        vm.warp(block.timestamp + 2 days);
+        assertPoolEq(defi.pendingPoints(alice), 150_000, "alice 2 days pro-rata");
+        assertPoolEq(defi.pendingPoints(bob), 50_000, "bob 2 days pro-rata");
+        // total distribution equals the pool, nothing minted beyond it
+        assertPoolEq(defi.pendingPoints(alice) + defi.pendingPoints(bob), 200_000, "2 days pool total");
     }
 
-    function testSmallPositionsEarnAndFractionCarries() public {
-        // $10 vault: $9.975 parked, 4.9875 points/day, never zero
+    function testPoolDilutionWhenTvlRises() public {
         vm.prank(alice); defi.claimFaucet();
-        vm.prank(alice); defi.vaultDeposit(10 ether);
+        vm.prank(alice); defi.vaultDeposit(1000 ether);
+        assertEq(defi.estimatedPointsPerDay(alice), 100_000, "alone takes pool");
+        // whale arrives with 9x the vault: alice per-day falls to 10k,
+        // whale gets 90k absolute at the same per-dollar rate
+        address whale = address(0xBEEF);
+        vm.prank(whale); defi.claimFaucet();
         vm.warp(block.timestamp + 1 days);
-        assertEq(defi.pendingPoints(alice), 4, "small vault earns from day one");
-        // claim every day for 9 more days: fractions must carry, total
-        // floor(4.9875 * 10) = 49, not 4 * 10 = 40
-        for (uint256 i = 0; i < 10; i++) {
-            vm.prank(alice); defi.claimPoints();
-            vm.warp(block.timestamp + 1 days);
-        }
-        vm.prank(alice); defi.claimPoints();
-        assertEq(defi.points(alice), 54, "fractional accrual carries across claims");
-        // $99 stake earns about 98 points/day, not zero
+        vm.prank(whale); defi.claimFaucet();
+        vm.prank(whale); defi.vaultDeposit(9000 ether);
+        assertEq(defi.estimatedPointsPerDay(alice), 10_000, "diluted to 10k/day");
+        assertEq(defi.estimatedPointsPerDay(whale), 90_000, "whale 90k/day absolute");
+        vm.warp(block.timestamp + 1 days);
+        assertPoolEq(defi.pendingPoints(alice), 110_000, "100k alone day + 10k shared day");
+        assertPoolEq(defi.pendingPoints(whale), 90_000, "whale first shared day");
+    }
+
+    function testPoolMultiplierWeights() public {
+        // same $1,000 in each: LP weight 4x USD, stake 2x, vault 1x
+        // (x2 scale), so pool shares run 4:2:1
+        vm.prank(alice); defi.claimFaucet();
+        vm.prank(alice); defi.addLiquidity(0, 1000 ether); // net 997.5, w 3990
         vm.prank(bob); defi.claimFaucet();
-        _refreshPrices();
-        vm.prank(bob); defi.swapBuy(0, 99.3 ether, 0, block.timestamp + 1 days);
-        uint256 sh = defi.stockBalance(bob, 0);
-        vm.prank(bob); defi.stakeStock(0, sh);
+        vm.prank(bob); defi.vaultDeposit(4000 ether); // net 3990, w 3990
+        assertEq(defi.userWeight(alice), defi.userWeight(bob), "LP 1000 weighs same as vault 4000");
+        address carol = address(0xCA401);
+        vm.prank(carol); defi.claimFaucet();
+        vm.prank(carol); defi.swapBuy(1, 2000 ether, 0, block.timestamp + 1 days);
+        uint256 sh = defi.stockBalance(carol, 1);
+        vm.prank(carol); defi.stakeStock(1, sh); // about $1985 entry, w about 3970
+        assertGt(defi.userWeight(carol), 3900 ether, "stake weight about 2x entry USD");
+        vm.warp(block.timestamp + 3 days);
+        uint256 total = defi.pendingPoints(alice) + defi.pendingPoints(bob) + defi.pendingPoints(carol);
+        assertPoolEq(total, 300_000, "3 days pool fully split, no extra minted");
+    }
+
+    function testPoolChurnEarnsNothing() public {
+        vm.prank(bob); defi.claimFaucet();
+        vm.prank(bob); defi.vaultDeposit(1000 ether); // holder sets total weight
+        vm.prank(alice); defi.claimFaucet();
+        for (uint256 i = 0; i < 10; i++) {
+            vm.prank(alice); defi.vaultDeposit(1000 ether);
+            uint256 bal = defi.vaultBalance(alice);
+            vm.prank(alice); defi.vaultWithdraw(bal);
+            vm.prank(alice); defi.addLiquidity(1, 1000 ether);
+            uint256 lp = defi.lpShares(alice, 1);
+            vm.prank(alice); defi.removeLiquidity(1, lp);
+        }
+        assertEq(defi.points(alice) + defi.pendingPoints(alice), 0, "same-block churn earns zero");
+        assertEq(defi.userWeight(alice), 0, "churn leaves no weight");
         vm.warp(block.timestamp + 1 days);
-        assertGt(defi.pendingPoints(bob), 90, "99 dollar stake earns points");
+        assertPoolEq(defi.pendingPoints(bob), 100_000, "holder takes the day pool");
+    }
+
+    function testSmallShareFractionCarries() public {
+        // alice tiny vault vs bob huge vault: alice share is a fraction
+        // of a point per day at first, fractions carry across claims
+        vm.prank(bob); defi.claimFaucet();
+        vm.warp(block.timestamp + 1 days);
+        vm.prank(bob); defi.claimFaucet();
+        vm.prank(bob); defi.vaultDeposit(19980 ether); // net 19930.05
+        vm.prank(alice); defi.claimFaucet();
+        vm.prank(alice); defi.vaultDeposit(20 ether); // net 19.95, share about 0.1%
+        uint256 est = defi.estimatedPointsPerDay(alice);
+        assertGt(est, 90, "small holder still earns about 100/day");
+        vm.warp(block.timestamp + 10 days);
+        uint256 p = defi.pendingPoints(alice);
+        assertGt(p, 900, "10 days small share accrues");
+        vm.prank(alice); defi.claimPoints();
+        assertEq(defi.points(alice), p, "claimed equals pending");
     }
 }

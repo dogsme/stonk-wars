@@ -6,9 +6,11 @@ These rules govern the paper markets on Base Sepolia. They are frozen for
 this testnet season. Changes apply to a later season only, announced before
 it starts, never retroactively.
 
-Points reset on 2026-12-27. The unit changed to one base, 1 point per $1
-held per day, and old leaderboard numbers do not carry over. This is a
-testnet season and points promise nothing.
+Points reset on 2026-12-28 with a new markets contract
+(0x507302fb2a18cfd3bd240b4af5591f1a6093a021 on Base Sepolia). Held
+positions now split a fixed daily pool instead of minting points per
+dollar, and old leaderboard numbers do not carry over. This is a testnet
+season and points promise nothing.
 
 ## What points are
 
@@ -36,10 +38,15 @@ would have separate eligibility.
   $0.01 paper USD to the platform. Next check-in opens 20 hours after the
   last; check in within 36 hours to keep the streak, miss it and the
   streak resets to day 1. Banked points never reset.
-- Held positions accrue daily, time-weighted, on one base: 1 point per
-  $1 held per day. LP earns 2x (2 points per $1 per day), staked shares 1x,
-  vault 0.5x (50 points per $100 per day). Small positions earn their
-  share, fractions carry instead of rounding away.
+- Held positions split a fixed pool of 100,000 points per day, pro-rata
+  by weight. Weight is position value at entry, times time held, times
+  multiplier: LP 2x, staked shares 1x, vault 0.5x. More total weight in
+  the markets means fewer points per dollar. A large deposit still earns
+  a large share, at the same per-dollar rate as a small one. Price moves
+  after entry do not change weight. Small positions earn their share,
+  fractions carry instead of rounding away. Check-in streak points are
+  separate and do not draw from the daily pool. Pool points that would
+  emit while nobody holds a position are not banked for later.
 - Swaps earn no points. Adding LP earns no instant points. The faucet
   earns no points. Churn and wash trading earn nothing by design.
 
